@@ -170,6 +170,7 @@ Typical prompts:
 | `/scripta:curate` | Find stale pages and ask their owners to check them |
 | `/scripta:hardening-interview` | Answer up to ten questions that re-check the pages you own |
 | `/scripta:deep-plan` | Plan a large task, then build it from a fresh session that reads only the plan |
+| `/scripta:access-register` | Record who was given or lost access to a team tool, as one pull request to the access register. Records only, grants nothing |
 | `/scripta:weekly-update` | Build the team's weekly update from the week's digests. Off unless your handbook's `scripta.json` turns it on |
 
 `writing` is not a command: it is the check every skill above runs on new text before it

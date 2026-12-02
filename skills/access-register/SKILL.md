@@ -1,0 +1,92 @@
+---
+name: access-register
+description: Record who has access to which team tool, in the team's access register repo, as one pull request a person merges. Use whenever someone is given access to a team tool, invited to one, has access removed or changed, or is onboarded or offboarded. Triggers on "give <name> access to <tool>", "invite <name> to <tool>", "remove <name> from <tool>", "onboard", "offboard", "add to the access register", "close their access rows". Adds, closes or changes rows in the register only. It never grants or removes access in any tool, and it never stores a password, key, token or recovery code.
+---
+
+# access-register
+
+The register is a repo with one file per account (a person or a bot) and one table row per
+access. This skill is the standard way to change it. Whoever grants or removes an access
+opens the register pull request in the same session. Onboarding and offboarding call this
+skill and do not edit the register themselves.
+
+**It records. It does not act.** It never grants or removes access in any tool. Do that
+first, in the tool, then record it here. No passwords, keys, tokens or recovery codes go in
+the register, not even in Notes.
+
+## Step 0 — what to collect
+
+Ask for anything missing. Never invent a date, a grantor or an access level.
+
+| Need | Notes |
+|---|---|
+| Account | The person's handbook name (their page name in the handbook's `people/`), or the bot's name and who looks after it |
+| Action | `add`, `close` or `change` (see below) |
+| Tool | An `id` from the register's `tools.md` |
+| Access | The role and what the account can do there, in the tool's own words (`admin`, `member`, `guest`, `owner`...). When the account logs in with an address other than the team's own, add `login: <address>` |
+| Admin | `yes` if it lets the account add or remove people or change their rights, else `no` |
+| Date | `YYYY-MM-DD`, the day the access was given or removed. `before YYYY-MM-DD` only when the user says the exact day is unknown |
+| Granted by | Who gave it. When the user says it is not known, write `not recorded` |
+| Source | A ticket link, or `read YYYY-MM-DD` when the row was read from the tool itself |
+
+A tool id that is not in `tools.md`: stop. Tell the user to add the tool to `tools.md`
+first (one row: id, tool, what exactly, admin page, who can give access, how the monthly
+check reads it; write `not recorded` for what is unknown), in its own pull request.
+Then come back.
+
+## Step 1 — get a clean copy of the register
+
+1. Use a fresh clone or a worktree of the register repo, never a checkout with someone's
+   uncommitted work. Ask for the repo when you do not know it: it is called `access-register`
+   in the team's GitHub org.
+2. `git pull` main, then branch off it: `register/<yyyy-mm-dd>-<account>-<tool>`. A change
+   spanning several tools or people takes a short name for the whole change.
+3. Read `README.md` first. Its rules bind every step below.
+
+## Step 2 — edit the account file only
+
+The file is `accounts/<handbook-name>.md`. Only account files are edited here. `ACCESS.md`
+is rebuilt by the script in Step 3, and `tools.md` is not touched.
+
+- **No file for the person yet:** create it. Copy the shape of a neighbouring file: front
+  matter with `name`, `type: person`, `handbook` (leave it out for a guest who has no handbook page), then the handles the tool pages show
+  (`github`, `linear`, `slack`, only the ones known), a `# Name` heading, and the table with
+  the eight columns `Tool | Access | Admin | Onboarded | Offboarded | Granted by | Source | Notes`.
+  A bot takes `type: bot` and `looked-after-by`.
+- **`add`:** append one row. `Offboarded` stays empty.
+- **`close`:** find the live row (same tool, `Offboarded` empty). Show it to the user. Fill
+  `Offboarded` with the date the access was actually removed. Add a short Notes line if
+  there is a reason worth keeping. Zero or several live rows for that tool: ask which.
+- **`change`:** close the old row (`Offboarded` = the change date, Notes: `replaced by <new access> on <date>`),
+  then add the new row with the same date as `Onboarded`.
+- **Offboarding a person:** list every live row in their file. Close them one tool at a
+  time, and only after the user confirms the access was removed in that tool. A row whose
+  removal is not confirmed stays open, and goes in the pull request body as still to do.
+
+Rows are never deleted or reworded. Do not touch any other row.
+
+## Step 3 — build and check
+
+From the register's root:
+
+    python3 scripts/render.py
+    python3 scripts/render.py --check
+
+`--check` must pass. It fails on an unknown tool, a wrong date, an Admin that is not
+`yes` or `no`, an empty Access or Source, or an ACCESS.md that was not rebuilt. Read the
+diff once: it should be your rows, the matching ACCESS.md lines, and nothing else.
+
+## Step 4 — one pull request
+
+Open ONE pull request with the repo's own path (`/core:pr` where the plugin is installed). Never
+push to main and never merge: a person merges it. The body says, per row, what changed
+(added, closed, replaced), the tool, the date and the source, plus any row left open at an
+offboarding. No secrets in the body either.
+
+## Guardrails
+
+- Records only. If the access still has to be given or removed in the tool, say so and do
+  that first or ask the user to.
+- One pull request per run. Several tools for one person go in it together.
+- Never reuse an old row for a new access, and never delete one.
+- When a field is missing, ask. A blank is better than a guess.
