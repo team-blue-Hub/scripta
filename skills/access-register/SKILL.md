@@ -7,8 +7,12 @@ description: Record who has access to which team tool, in the team's access regi
 
 The register is a repo with one file per account (a person or a bot) and one table row per
 access. This skill is the standard way to change it. Whoever grants or removes an access
-opens the register pull request in the same session. Onboarding and offboarding call this
-skill and do not edit the register themselves.
+opens the register pull request in the same session. Onboarding and offboarding are meant
+to call this skill instead of editing the register themselves.
+
+**No register, no run.** This skill needs a register repo with `accounts/`, `tools.md` and
+`scripts/render.py`. If you cannot find one, or the user has none, say so in one line and
+stop. Do not create one.
 
 **It records. It does not act.** It never grants or removes access in any tool. Do that
 first, in the tool, then record it here. No passwords, keys, tokens or recovery codes go in
@@ -23,8 +27,9 @@ Ask for anything missing. Never invent a date, a grantor or an access level.
 | Account | The person's handbook name (their page name in the handbook's `people/`), or the bot's name and who looks after it |
 | Action | `add`, `close` or `change` (see below) |
 | Tool | An `id` from the register's `tools.md` |
-| Access | The role and what the account can do there, in the tool's own words (`admin`, `member`, `guest`, `owner`...). When the account logs in with an address other than the team's own, add `login: <address>` |
-| Admin | `yes` if it lets the account add or remove people or change their rights, else `no` |
+| Role | One of `owner`, `admin`, `member`, `guest`. When the tool does not state a role, write `member` |
+| Access | What else the account can do there, in the tool's own words: seats, teams, scopes. Leave it empty when the role says it all. When the account logs in with an address other than the team's own, add `login: personal address`, never the address itself |
+| Admin | `yes` if it lets the account add or remove people or change their rights, else `no`. Separate from Role: an `admin` role can still be `no`, and a `member` can be `yes` |
 | Date | `YYYY-MM-DD`, the day the access was given or removed. `before YYYY-MM-DD` only when the user says the exact day is unknown |
 | Granted by | Who gave it. When the user says it is not known, write `not recorded` |
 | Source | A ticket link, or `read YYYY-MM-DD` when the row was read from the tool itself |
@@ -39,19 +44,20 @@ Then come back.
 1. Use a fresh clone or a worktree of the register repo, never a checkout with someone's
    uncommitted work. Ask for the repo when you do not know it: it is called `access-register`
    in the team's GitHub org.
-2. `git pull` main, then branch off it: `register/<yyyy-mm-dd>-<account>-<tool>`. A change
+2. `git switch main && git pull origin main`, then branch off it: `register/<yyyy-mm-dd>-<account>-<tool>`. A change
    spanning several tools or people takes a short name for the whole change.
 3. Read `README.md` first. Its rules bind every step below.
 
 ## Step 2 — edit the account file only
 
-The file is `accounts/<handbook-name>.md`. Only account files are edited here. `ACCESS.md`
+The file is `accounts/<handbook-name>.md`, the lowercase slug of the name (`adrian-amoni.md`).
+A guest with no handbook page uses the slug of their name. Only account files are edited here. `ACCESS.md`
 is rebuilt by the script in Step 3, and `tools.md` is not touched.
 
 - **No file for the person yet:** create it. Copy the shape of a neighbouring file: front
   matter with `name`, `type: person`, `handbook` (leave it out for a guest who has no handbook page), then the handles the tool pages show
   (`github`, `linear`, `slack`, only the ones known), a `# Name` heading, and the table with
-  the eight columns `Tool | Access | Admin | Onboarded | Offboarded | Granted by | Source | Notes`.
+  the nine columns `Tool | Role | Access | Admin | Onboarded | Offboarded | Granted by | Source | Notes`.
   A bot takes `type: bot` and `looked-after-by`.
 - **`add`:** append one row. `Offboarded` stays empty.
 - **`close`:** find the live row (same tool, `Offboarded` empty). Show it to the user. Fill
@@ -63,7 +69,8 @@ is rebuilt by the script in Step 3, and `tools.md` is not touched.
   time, and only after the user confirms the access was removed in that tool. A row whose
   removal is not confirmed stays open, and goes in the pull request body as still to do.
 
-Rows are never deleted or reworded. Do not touch any other row.
+Rows are never deleted or reworded. Do not touch any other row. Avoid `|` in free-text
+cells: `render.py` splits on it.
 
 ## Step 3 — build and check
 
@@ -73,12 +80,14 @@ From the register's root:
     python3 scripts/render.py --check
 
 `--check` must pass. It fails on an unknown tool, a wrong date, an Admin that is not
-`yes` or `no`, an empty Access or Source, or an ACCESS.md that was not rebuilt. Read the
-diff once: it should be your rows, the matching ACCESS.md lines, and nothing else.
+`yes` or `no`, a Role that is not `owner`, `admin`, `member` or `guest`, an empty Source,
+or an ACCESS.md that was not rebuilt. Read the diff once: it should be your rows, the
+matching ACCESS.md lines, and nothing else. On a conflict in ACCESS.md, take the other
+side's file and run `python3 scripts/render.py` again. Never merge it by hand.
 
 ## Step 4 — one pull request
 
-Open ONE pull request with the repo's own path (`/core:pr` where the plugin is installed). Never
+Open ONE pull request with `gh pr create`, or the repo's own path. Never
 push to main and never merge: a person merges it. The body says, per row, what changed
 (added, closed, replaced), the tool, the date and the source, plus any row left open at an
 offboarding. No secrets in the body either.
