@@ -31,6 +31,9 @@ Commands:
   The backup's Mac reads from Zoom who joined that call and opens the window
   only when the main person did not join it (or at 17:00 if it cannot tell).
   A backup install also retries every 30 minutes from 12:30 to 17:00.
+  When Zoom still shows no call under that number at 17:00 (the call moved to
+  another link that day), the main person in any other call the backup joined
+  that day counts as joined, and nothing opens.
 
 State lives in ~/.scripta/digest-schedule/ (state.json, prompt-<date>.txt and
 schedule.log). On a Mac the plist is the only installed piece; on Windows it is
@@ -552,6 +555,19 @@ ATTENDANCE_PROMPT = (
     '"error": <the tool\'s error message if the call failed, else null>}. '
     'If no record comes back, reply the same JSON with an empty attendees list and a "reason" '
     'of a few words.')
+# The 17:00 fallback when Zoom has no call under the saved number today: every
+# call the person's own Zoom lists for the day, whatever its number. Search lists
+# only calls the person joined. No meeting number on purpose.
+ELSEWHERE_PROMPT = (
+    'Use the Zoom tool search_meetings with no meeting number, from="%s" and to="%s" '
+    '(both UTC, the person\'s local day in time zone %s), and page_size 100. '
+    'If the result is saved to a file, read it with jq. Each record has a topic, '
+    'a meeting number and attendees (a list of objects with user_name). '
+    'Reply with ONE line of JSON and nothing else: '
+    '{"calls": [{"topic": <topic>, "number": <its meeting number>, '
+    '"attendees": [<unique user_name values>]}, one per record], '
+    '"error": <the tool\'s error message if the call failed, else null>}. '
+    'If no record comes back, reply {"calls": [], "error": null}.')
 ATTENDANCE_TOOLS = "mcp__claude_ai_Zoom_for_Claude__search_meetings Bash(jq:*) Read"
 # Matched on the tool's error or the reply's reason: joining needs no recording access.
 PERMISSION_WORDS = re.compile(r"\b40[13]\b|forbidden|permission|access denied|"
@@ -610,27 +626,13 @@ def reply_object(text):
     return obj if isinstance(obj, dict) else None
 
 
-def attendance_detail(zoom_id, name, day, days_back=0):
-    """Ask the person's own Zoom connector, through a headless claude, who joined
-    the latest call of this meeting on `day`. Returns a dict: status ("present",
-    "absent", "not_yet" or "error"), reason, call_date (local date of the call it
-    found, or None), attendees, present (by attendees, whatever the date) and
-    permission (True when Zoom refused access)."""
-    d = {"status": "error", "reason": "", "call_date": None, "attendees": [],
-         "present": None, "permission": False}
-
-    def done(status, reason=""):
-        d["status"], d["reason"] = status, reason
-        log("attendance %s, Zoom %s, %s: %s%s" % (name, zoom_id, day.isoformat(), status,
-                                                    (" (%s)" % reason) if reason else ""))
-        return d
-
+def ask_zoom(prompt):
+    """Run prompt through a headless claude that has only the person's own Zoom
+    connector. Returns (the reply's JSON object, "") or (None, why it failed)."""
     claude = which_on("claude", os.environ.get("PATH", ""))
     if not claude:
-        return done("error", "claude not found")
+        return None, "claude not found"
     state_dir().mkdir(parents=True, exist_ok=True)
-    start, end, zone = day_window_utc(day, days_back)
-    prompt = ATTENDANCE_PROMPT % (zoom_id, start, end, zone)
     flags = ["--model", "sonnet", "--allowedTools", ATTENDANCE_TOOLS, "--output-format", "json"]
     if is_windows():
         # The full path, since a bare "claude" does not find claude.cmd, and the
@@ -646,21 +648,44 @@ def attendance_detail(zoom_id, name, day, days_back=0):
             said = str(json.loads(out).get("result") or said)
         except (ValueError, AttributeError):
             said = said or out.strip()
-        return done("error", "claude failed: %s" % ((said.splitlines() or ["no output"])[0][:120]))
+        return None, "claude failed: %s" % ((said.splitlines() or ["no output"])[0][:120])
     try:
         wrapper = json.loads(out)
     except ValueError:
-        return done("error", "bad JSON from claude")
+        return None, "bad JSON from claude"
     if not isinstance(wrapper, dict):
-        return done("error", "bad JSON from claude")
+        return None, "bad JSON from claude"
     cost = wrapper.get("total_cost_usd")
     if cost is not None:
         log("attendance cost: $%s" % cost)
     if wrapper.get("is_error"):
-        return done("error", "claude reported an error")
+        return None, "claude reported an error"
     reply = reply_object(str(wrapper.get("result", "")))
     if reply is None:
-        return done("error", "bad JSON in the reply")
+        return None, "bad JSON in the reply"
+    return reply, ""
+
+
+def attendance_detail(zoom_id, name, day, days_back=0):
+    """Ask the person's own Zoom connector, through a headless claude, who joined
+    the latest call of this meeting on `day`. Returns a dict: status ("present",
+    "absent", "not_yet" or "error"), reason, call_date (local date of the call it
+    found, or None), attendees, present (by attendees, whatever the date),
+    permission (True when Zoom refused access) and call_today (True when Zoom
+    has a call under this number on `day`)."""
+    d = {"status": "error", "reason": "", "call_date": None, "attendees": [],
+         "present": None, "permission": False, "call_today": False}
+
+    def done(status, reason=""):
+        d["status"], d["reason"] = status, reason
+        log("attendance %s, Zoom %s, %s: %s%s" % (name, zoom_id, day.isoformat(), status,
+                                                    (" (%s)" % reason) if reason else ""))
+        return d
+
+    start, end, zone = day_window_utc(day, days_back)
+    reply, failed = ask_zoom(ATTENDANCE_PROMPT % (zoom_id, start, end, zone))
+    if reply is None:
+        return done("error", failed)
     reason = str(reply.get("reason") or "")
     tool_error = str(reply.get("error") or "")
     attendees = reply.get("attendees")
@@ -685,6 +710,7 @@ def attendance_detail(zoom_id, name, day, days_back=0):
             return done("not_yet", "calls found in the last %d days, the earliest on %s" % (
                 days_back, d["call_date"].isoformat()))
         return done("not_yet", "latest call is from %s, not today" % d["call_date"].isoformat())
+    d["call_today"] = True
     if d["present"]:
         return done("present")  # joined, even if the call is still running
     ended = parse_utc(reply.get("end_time"))
@@ -695,9 +721,26 @@ def attendance_detail(zoom_id, name, day, days_back=0):
     return done("absent")
 
 
-def check_attendance(zoom_id, name, day):
-    """One of "present", "absent", "not_yet", "error". The seam for tests of run_digest."""
-    return attendance_detail(zoom_id, name, day)["status"]
+def seen_elsewhere(name, day):
+    """The call on `day`, among all the person's Zoom lists, that `name` joined, as
+    'the "<topic>" call (Zoom <number>)'; "" when there is none or the search failed."""
+    start, end, zone = day_window_utc(day)
+    reply, failed = ask_zoom(ELSEWHERE_PROMPT % (start, end, zone))
+    if reply is not None and reply.get("error"):
+        reply, failed = None, str(reply["error"])[:120]
+    if reply is None:
+        log("elsewhere %s, %s: error (%s)" % (name, day.isoformat(), failed))
+        return ""
+    calls = reply.get("calls") if isinstance(reply.get("calls"), list) else []
+    want = norm_name(name)
+    for c in calls:
+        people = c.get("attendees") if isinstance(c, dict) else None
+        if isinstance(people, list) and want in [norm_name(x) for x in people if x]:
+            found = 'the "%s" call (Zoom %s)' % (str(c.get("topic") or "").strip(), c.get("number") or "?")
+            log("elsewhere %s, %s: in %s" % (name, day.isoformat(), found))
+            return found
+    log("elsewhere %s, %s: in none of the %d calls found" % (name, day.isoformat(), len(calls)))
+    return ""
 
 
 # ---------------------------------------------------------------- the window
@@ -870,16 +913,19 @@ def run_digest(now, try_mode):
         known = state.setdefault("attendance", {}).setdefault(date, {})
         for k in [k for k in state["attendance"] if k != date]:
             del state["attendance"][k]
-        kept, pending = [], []
+        kept, pending, no_call = [], [], []
         for m in todays:
             if not is_backup(m) or (not check.failed and m["title"] in check.done):
                 kept.append(m)
                 continue
             result = known.get(m["title"])
             if result is None:
-                result = check_attendance(m["zoom_id"], m["backup_for"], day)
+                d = attendance_detail(m["zoom_id"], m["backup_for"], day)
+                result = d["status"]
                 if result in ("present", "absent"):
                     known[m["title"]] = result  # a settled answer is not asked again today
+                elif result == "not_yet" and not d["call_today"]:
+                    no_call.append(m)
             if result == "present":
                 log("skipped: %s was in %s" % (m["backup_for"], m["title"]))
                 continue
@@ -891,6 +937,16 @@ def run_digest(now, try_mode):
                 pending.append(m)
         if pending and minutes < DECIDE_BY:
             return finish("waiting: cannot tell yet whether the main person was in %s" % ", ".join(m["title"] for m in pending))
+        # 17:00, and Zoom still has no call under the saved number today: the call
+        # most likely ran on another link. The main person in any call this
+        # person's Zoom lists today counts as joined, so nothing opens for them.
+        for m in no_call:
+            where = seen_elsewhere(m["backup_for"], day)
+            if where:
+                log("skipped: %s had no call under Zoom %s today, and %s was in %s"
+                    % (m["title"], m["zoom_id"], m["backup_for"], where))
+                kept.remove(m)
+                backup_notes.pop(m["title"], None)
         if not kept or (not check.failed and all(m["title"] in check.done for m in kept)):
             state["concluded"] = date
             return finish("skipped: nothing left to digest today")

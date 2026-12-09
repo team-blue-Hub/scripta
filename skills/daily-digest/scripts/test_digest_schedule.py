@@ -80,6 +80,7 @@ class World(object):
         self.window_fails = False
         self.launchctl_list_rc = 0
         self.zoom = {}             # zoom id -> reply dict, or ("raw", stdout), or ("rc", code, stderr)
+        self.zoom_day = {"calls": [], "error": None}  # the same, for the search with no meeting number
         self.claude_timeouts = []
         self.stdout_log = io.StringIO()
         self.inputs = []           # input_text of each call, in step with calls
@@ -151,8 +152,8 @@ class World(object):
         raise AssertionError("unexpected outside call: %r" % (a,))
 
     def claude_reply(self, prompt):
-        zid = re.search(r'meeting_number=(\d+)', prompt).group(1)
-        r = self.zoom.get(zid)
+        m = re.search(r'meeting_number=(\d+)', prompt)
+        r = self.zoom.get(m.group(1)) if m else self.zoom_day
         if isinstance(r, tuple) and r[0] == "raw":
             return 0, r[1], ""
         if isinstance(r, tuple) and r[0] == "rc":
@@ -163,6 +164,11 @@ class World(object):
 
     def attendance_calls(self):
         return [c for c in self.calls if os.path.basename(c[0][0]) == "claude"]
+
+    def elsewhere_calls(self):
+        """The searches with no meeting number (the 17:00 fallback)."""
+        return [c for c, i in zip(self.calls, self.inputs) if os.path.basename(c[0][0]) == "claude"
+                and "meeting_number=" not in (i if i is not None else c[0][2])]
 
     def schtasks(self):
         return [c[0] for c in self.calls if c[0][0] == "schtasks"]
@@ -874,7 +880,7 @@ class Attendance(Base):
                        "handbook": {"path": str(self.handbook), "source": "default"}, **extra})
 
     def att(self, name=MAIN_PERSON, day=dt.date(2026, 10, 14)):
-        return ds.check_attendance("12345678901", name, day)
+        return ds.attendance_detail("12345678901", name, day)["status"]
 
     def test_main_person_in_attendees_is_present_ignoring_case_spaces_and_accents(self):
         self.world.zoom["12345678901"] = call(attendees=("alex  MAIN", "Sam O'Brien"))
@@ -1018,6 +1024,93 @@ class Attendance(Base):
             self.assertEqual(len(self.world.windows()), 1, reply)
             self.assertIn("could not tell", self.prompt())
             self.backup_state()  # reset last_opened for the next reply
+
+    # --- the call moved to another link (no call under the saved number today)
+
+    def moved(self, *calls):
+        """No call under the saved number today; these calls on other links instead."""
+        self.world.zoom["12345678901"] = {"attendees": [], "reason": "no call today"}
+        self.world.zoom_day = {"calls": [{"topic": t, "number": n, "attendees": list(a)} for t, n, a in calls],
+                               "error": None}
+        self.backup_state()
+
+    def test_moved_call_with_the_main_person_in_it_opens_nothing_at_17(self):
+        self.moved(("Moved room ", 99988877766, ("Sam O'Brien", MAIN_PERSON)))
+        self.run_at("2026-10-14T16:30")
+        self.assertEqual(self.world.elsewhere_calls(), [])   # not before 17:00
+        out = self.main("run", "--now", "2026-10-14T17:00")[1]
+        self.assertEqual(self.world.windows(), [])
+        self.assertEqual(len(self.world.elsewhere_calls()), 1)
+        self.assertIn('skipped: %s had no call under Zoom 12345678901 today, and %s was in the '
+                      '"Moved room" call (Zoom 99988877766)' % (TEAM_DAILY, MAIN_PERSON), out)
+        self.assertEqual(self.state()["concluded"], TODAY)
+        self.assertNotIn("last_opened", self.state())
+        self.run_at("2026-10-14T17:30")   # a caught-up run later today asks Zoom nothing
+        self.assertEqual(len(self.world.attendance_calls()), 3)
+
+    def test_moved_call_name_match_ignores_case_spaces_and_accents(self):
+        self.moved(("Other", 5, ("àlex  MÁIN",)))
+        self.run_at("2026-10-14T17:00")
+        self.assertEqual(self.world.windows(), [])
+
+    def test_moved_call_without_the_main_person_opens_with_the_could_not_tell_line(self):
+        self.moved(("Moved room", 99988877766, ("Sam O'Brien", "Kim Lee")))
+        self.run_at("2026-10-14T17:00")
+        self.assertEqual(len(self.world.windows()), 1)
+        self.assertIn("could not tell whether %s was in %s" % (MAIN_PERSON, TEAM_DAILY), self.prompt())
+
+    def test_a_failed_search_elsewhere_opens_with_the_could_not_tell_line(self):
+        for reply in ({"calls": [], "error": "403 Permission denied"}, ("rc", 1, "boom"), ("raw", "not json"),
+                      {"calls": "nope", "error": None}):
+            self.moved()
+            self.world.zoom_day = reply
+            self.world.calls.clear()
+            self.world.inputs.clear()
+            self.run_at("2026-10-14T17:00")
+            self.assertEqual(len(self.world.windows()), 1, reply)
+            self.assertIn("could not tell", self.prompt())
+
+    def test_a_latest_call_from_another_day_also_searches_elsewhere(self):
+        self.moved(("Moved room", 99988877766, (MAIN_PERSON,)))
+        self.world.zoom["12345678901"] = call(date="2026-10-13", attendees=(MAIN_PERSON,))
+        self.run_at("2026-10-14T17:00")
+        self.assertEqual(self.world.windows(), [])
+
+    def test_a_call_under_the_number_today_never_searches_elsewhere(self):
+        self.moved(("Hub - Daily - All", 1, (MAIN_PERSON,)))
+        self.world.zoom["12345678901"] = call(finished=False)   # today's call, main person not in it yet
+        self.run_at("2026-10-14T17:00")
+        self.assertEqual(self.world.elsewhere_calls(), [])
+        self.assertEqual(len(self.world.windows()), 1)
+
+    def test_an_attendance_error_never_searches_elsewhere(self):
+        self.moved(("Hub - Daily - All", 1, (MAIN_PERSON,)))
+        self.world.zoom["12345678901"] = ("rc", 127, "timed out")
+        self.run_at("2026-10-14T17:00")
+        self.assertEqual(self.world.elsewhere_calls(), [])
+        self.assertEqual(len(self.world.windows()), 1)
+
+    def test_a_moved_backup_meeting_next_to_a_main_one_leaves_only_the_main_one(self):
+        self.moved(("Moved room", 99988877766, (MAIN_PERSON,)))
+        st = self.state()
+        st["meetings"].insert(0, {"title": DAILY_ALL, "days": [0, 1, 2, 3, 4]})
+        ds.save_state(st)
+        self.run_at("2026-10-14T17:00")
+        self.assertEqual(len(self.world.windows()), 1)
+        self.assertIn(DAILY_ALL, self.prompt())
+        self.assertNotIn(TEAM_DAILY, self.prompt())
+
+    def test_the_elsewhere_prompt_names_the_tool_and_the_day_but_no_number(self):
+        self.moved()
+        self.run_at("2026-10-14T17:00")
+        (argv, _), = self.world.elsewhere_calls()
+        prompt = argv[2]
+        start, end, zone = ds.day_window_utc(dt.date(2026, 10, 14))
+        for want in ("search_meetings", "no meeting number", 'from="%s"' % start, 'to="%s"' % end,
+                     zone, "attendees", "user_name", '"calls"'):
+            self.assertIn(want, prompt)
+        self.assertNotRegex(prompt, r"meeting_number=\d")
+        self.assertEqual(argv[3:5], ["--model", "sonnet"])
 
     def test_a_backup_meeting_already_in_the_digest_is_not_checked(self):
         self.world.add_day_pr(TODAY, 77, adrs=[("decisions/0001-x.md", adr_text(TEAM_DAILY, TODAY))])
@@ -1375,7 +1468,8 @@ class Windows(Base):
     def test_attendance_calls_claude_by_full_path_with_the_prompt_on_stdin(self):
         self.world.zoom["12345678901"] = call()
         with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(ds.check_attendance("12345678901", MAIN_PERSON, dt.date(2026, 10, 14)), "absent")
+            self.assertEqual(ds.attendance_detail("12345678901", MAIN_PERSON, dt.date(2026, 10, 14))["status"],
+                             "absent")
         (argv, _), = self.world.attendance_calls()
         self.assertEqual(argv[:2], ["/fake/bin/claude", "-p"])
         self.assertNotIn("meeting_number", " ".join(argv))
