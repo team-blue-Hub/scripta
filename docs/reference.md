@@ -6,7 +6,7 @@ Zoom, the `prototype` plugin, and what is not done yet. To set up a team, start 
 
 ## Every skill, in detail
 
-Ten skills, all under the `scripta:` namespace in the slash menu:
+Eleven skills, all under the `scripta:` namespace in the slash menu:
 
 | Skill | Status | What it does |
 |---|---|---|
@@ -19,6 +19,7 @@ Ten skills, all under the `scripta:` namespace in the slash menu:
 | `curate` | shipped, in use | the declutter step: freshness lint + `last-verified` scan over the handbook → **you triage** → owner-nudge PRs |
 | `hardening-interview` | shipped | a short interview (max 10 questions) that re-verifies the pages in your own domain, from the handbook's `people/` map |
 | `weekly-update` | shipped | the blocks each digest added to the week's draft PR (the dailies only where a block is missing) plus the fixed number sources → one draft entry for the whole team → **the PMs confirm it in a draft PR** → merging publishes it. Writes to the handbook's `updates/`, never to `status.md` |
+| `access-register` | shipped | the standard way to change the team's access register (a repo of who has which tool, since when, and who gave it): `add` a row, `close` one when access is removed, or `change` (close and add), then rebuild the table, run the register's check and open one pull request a person merges. Offboarding closes every live row, one tool at a time, after each removal is confirmed. It records only: it never grants or removes access and never stores a secret |
 | `writing` | shipped | **not a command** — the shared write gate the five handbook-writing skills load before they commit. Four questions per sentence: is this source of truth, does it need saying, is it the fewest words, is it one atom with what the repo already says. Also the single home for the `last-verified` rule, the verbatim-quote boundary, and the deslop handoff |
 
 ## Updates
