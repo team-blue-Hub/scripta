@@ -1,6 +1,6 @@
 ---
 name: access-register
-description: Record who has access to which team tool, in the team's access register repo, as one pull request a person merges. Use whenever someone is given access to a team tool, invited to one, has access removed or changed, or is onboarded or offboarded. Triggers on "give <name> access to <tool>", "<name> accepted the <tool> invite", "remove <name> from <tool>", "onboard", "offboard", "add to the access register", "close their access rows". Adds, closes or changes rows in the register only. It never grants or removes access in any tool, and it never stores a password, key, token or recovery code.
+description: Record who has access to which team tool, in the team's access register repo, as one pull request a person merges. Use whenever someone is given access to a team tool, accepts an invite to one, has access removed or changed, or is onboarded or offboarded. Triggers on "give <name> access to <tool>", "<name> accepted the <tool> invite", "remove <name> from <tool>", "onboard", "offboard", "add to the access register", "close their access rows". Adds, closes or changes rows in the register only. It never grants or removes access in any tool, and it never stores a password, key, token or recovery code.
 ---
 
 # access-register
@@ -29,7 +29,7 @@ Ask for anything missing. Never invent a date, a grantor or an access level.
 | Tool | An `id` from the register's `tools.md` |
 | Role | One of `owner`, `admin`, `member`, `guest`. When the tool does not state a role, write `member` |
 | Access | What else the account can do there, in the tool's own words: seats, teams, scopes. Leave it empty when the role says it all. When the account logs in with an address other than the team's own, add `login: personal address`, never the address itself |
-| Admin | `yes` if it lets the account add or remove people or change their rights, else `no`. Separate from Role: an `admin` role can still be `no`, and a `member` can be `yes` |
+| Admin | `yes` if it lets the account add or remove people or change their rights, `no` if it does not, `not read` when nobody has read the account's admin rights in the tool. Separate from Role: an `admin` role can still be `no`, and a `member` can be `yes` |
 | Date | `YYYY-MM-DD`, the day the access was given or removed. `before YYYY-MM-DD` only when the user says the exact day is unknown |
 | Granted by | Who gave it. When the user says it is not known, write `not recorded` |
 | Source | A ticket link, or `read YYYY-MM-DD` when the row was read from the tool itself |
@@ -44,7 +44,8 @@ Then come back.
 1. Use a fresh clone or a worktree of the register repo, never a checkout with someone's
    uncommitted work. Ask for the repo when you do not know it: it is called `access-register`
    in the team's GitHub org.
-2. `git switch main && git pull origin main`, then branch off it: `register/<yyyy-mm-dd>-<account>-<tool>`. A change
+2. `git fetch origin`, then branch off `origin/main`: `git switch -c register/<yyyy-mm-dd>-<account>-<tool> origin/main`.
+   This works in a worktree too, where `main` may be checked out elsewhere. A change
    spanning several tools or people takes a short name for the whole change.
 3. Read `README.md` first. Its rules bind every step below.
 
@@ -62,17 +63,21 @@ is rebuilt by the script in Step 3, and `tools.md` is not touched.
   (`github`, `linear`, `slack`, only the ones known), a `# Name` heading, and the table with
   the nine columns `Tool | Role | Access | Admin | Onboarded | Offboarded | Granted by | Source | Notes`.
   A bot takes `type: bot` and `looked-after-by`.
-- **`add`:** append one row. `Offboarded` stays empty.
+- **`add`:** check first for a live row for that tool (`Offboarded` empty). If there is one,
+  ask whether this is a `change`. Otherwise append one row. `Offboarded` stays empty.
 - **`close`:** find the live row (same tool, `Offboarded` empty). Show it to the user. Fill
-  `Offboarded` with the date the access was actually removed. Keep the grant's Source; put
-  the ticket or read that records the removal in Notes, with a reason if one is worth
+  `Offboarded` with the date the access was actually removed. Keep the grant's Source; add
+  the ticket or read that records the removal to Notes, with a reason if one is worth
   keeping. Zero or several live rows for that tool: ask which.
-- **`change`:** close the old row (`Offboarded` = the change date, Notes: `replaced by <new access> on <date>`),
+- **`change`:** close the old row (`Offboarded` = the change date, add `replaced by <new access> on <date>` to Notes),
   then add the new row with the same date as `Onboarded`. Zero or several live rows for that
   tool: ask which.
 - **Offboarding a person:** list every live row in their file. Close them one tool at a
   time, and only after the user confirms the access was removed in that tool. A row whose
   removal is not confirmed stays open, and goes in the pull request body as still to do.
+
+Notes are added to, never replaced: keep what a row's Notes already say, such as a caveat
+about what was not read, and append after a semicolon.
 
 A pending invite is not access yet: record it once the person has accepted.
 
@@ -87,7 +92,7 @@ From the register's root:
     python3 scripts/render.py --check
 
 `--check` must pass. It fails on an unknown tool, a wrong date, an Admin that is not
-`yes` or `no`, a Role that is not `owner`, `admin`, `member` or `guest`, an empty Source,
+`yes`, `no` or `not read`, a Role that is not `owner`, `admin`, `member` or `guest`, an empty Source,
 or an ACCESS.md that was not rebuilt. Read the diff once: it should be your rows, the
 matching ACCESS.md lines, and nothing else. On a conflict in ACCESS.md, take the other
 side's file and run `python3 scripts/render.py` again. Never merge it by hand. On a
@@ -107,4 +112,6 @@ offboarding. No secrets in the body either.
   that first or ask the user to.
 - One pull request per run. Several tools for one person go in it together.
 - Never reuse an old row for a new access, and never delete one.
-- When a field is missing, ask. A blank is better than a guess.
+- Only Access, Offboarded and Notes may stay blank. When Role, Admin, the date or Source is
+  missing, stop and ask: `--check` fails on a blank there, and a guess is worse. Granted by
+  is asked too, and is `not recorded` when the user says it is not known.
