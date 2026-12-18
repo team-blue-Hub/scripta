@@ -105,6 +105,7 @@ it, mark it ready, and ask a teammate to review and merge it. The handbook's own
 | Catch up after time off | `/scripta:catch-up` | When you were away | A one-screen summary. It writes nothing. |
 | Find pages that went stale | `/scripta:curate` | Nothing | A list of stale pages, then draft pull requests that ask each owner to check |
 | Check that your own pages are still true | `/scripta:hardening-interview` | Your answers to a short interview. It needs your own page in `people/`. | Up to ten questions, then a draft pull request |
+| Record who got or lost access to a team tool | `/scripta:access-register` | The person, the tool, the role and the date. It needs your team's access register repo, and stops if there is none. | One pull request to the register. It grants nothing. |
 
 Nothing reaches `main` until a person merges it.
 
