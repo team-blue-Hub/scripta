@@ -160,7 +160,13 @@ So the draft carries four separate lines, in this order:
 2. **Brand activation.** How many brands have at least one notification
    family active.
 3. **Legal and privacy.** Privacy updates.
-4. **Performance.** The six frozen metrics below, and nothing else.
+4. **Performance.** The seven frozen metrics below, and nothing else.
+
+Two more lines follow Performance when the handbook's `updates/README.md` names
+their sources (see "The two extra lines" below):
+
+5. **Feature videos.** The videos of features made this week.
+6. **Marketing and AI.** What marketing shipped or moved this week, with links.
 
 Named brands going live is delivery, not activation: activation is the
 per-notification family count, and one family going live is not a full
@@ -179,10 +185,14 @@ Brand activation: <item> / <item>
 
 Legal and privacy: <item> / <item>
 
-Performance (<Monday> to <Sunday>): <the six, in order>
+Performance (<Monday> to <Sunday>): <the seven, in order>
+
+Feature videos: <item> / <item>
+
+Marketing and AI: <item> / <item>. Working artifacts: <links>. Week plan: <link>
 ```
 
-The separator and the item style come from the previous entry. The four opening
+The separator and the item style come from the previous entry. The opening
 labels do not: take them from this skill.
 
 ## Rule 1 — short, but never cryptic
@@ -213,7 +223,7 @@ indentation, separator and length.
 
 Do not copy its content decisions, and do not expect it to show you the four
 lines. Copy the separator and the item style from
-it, take the four labels from the block above. The split, the frozen metric set
+it, take the labels from the block above. The split, the frozen metric set
 and the word ceiling hold whatever the previous entry did.
 
 One exception to "shape only": when a name in a transcript is plainly mangled,
@@ -274,7 +284,7 @@ The narrative week and the measured week never overlap. Week N describes week
 N's work and reports week N−1's numbers. That is the convention, not an
 anomaly, and it is not caveated in the entry.
 
-**The metric set is frozen.** Six metrics, this order, every week:
+**The metric set is frozen.** Seven metrics, this order, every week:
 
 1. unique users who **viewed** at least one notification
 2. expand rate
@@ -282,12 +292,34 @@ anomaly, and it is not caveated in the entry.
 4. secondary CTR
 5. dismiss rate
 6. reconciled purchases, with revenue and the "preliminary" marker
+7. Hubert sign-ups, written `<n> Hubert sign-ups (free, no revenue)`, from the
+   `hub-daily-report` sign-ups query for the same window. A sign-up is free, so
+   it is never added to purchases or revenue.
 
 If one genuinely cannot be computed, publish the line with it marked
 unavailable and say why in the draft. Never silently shorten the line.
 
 If several are unavailable at once, name them together in one sentence rather
 than one sentence each.
+
+## The two extra lines
+
+Feature videos and Marketing and AI report work outside the dailies, so Rule 3
+does not limit them to the dailies. They come only from the sources the
+handbook's `updates/README.md` names for them, for Monday to Friday of the
+entry's week. When that page names no source for a line, leave the line out.
+
+- **Feature videos.** One item per video made that week: what it shows, its
+  length when given, and a link to it. With none, write `Feature videos: none
+  this week`.
+- **Marketing and AI.** One item per piece of work that shipped or moved that
+  week, each with its link. Never last week's work, and never a plan written
+  as if it were done. End with `Working artifacts:` and the links posted that
+  week, then `Week plan:` and its link. A source with nothing that week is a
+  point in the confirm block, not text in the entry.
+
+Both lines sit outside the word budget, the item count and the write gate's
+word delta. On a rerun, keep them as they are unless a source has new material.
 
 ## When to stop instead of drafting
 
@@ -406,7 +438,8 @@ never in the file, because merging publishes the file as it stands.
 - [ ] Every squad's dailies represented, not just three days' worth from one
 - [ ] Per-notification count read from the family flags in `features/production.json`, never from `allow-notifications.json` alone, `demosite` excluded
 - [ ] Privacy updated count read from `brand-privacy-status.md`, done means `cross-brand` notification clause and account activation ✅, ⚠️ does not count
-- [ ] All six frozen metrics present, in order, verb is "viewed"
+- [ ] All seven frozen metrics present, in order, verb is "viewed", sign-ups never added to purchases
+- [ ] Feature videos and Marketing and AI lines present when `updates/README.md` names their sources, each item linked, nothing from another week
 - [ ] Word count measured, at or under 350 and not over the previous entry
 - [ ] Around 12 items, none kept to pad
 - [ ] At least one platform item, or a positive check that there was none
