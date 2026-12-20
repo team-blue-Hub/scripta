@@ -88,7 +88,7 @@ evidence:
 - `Nothing finished was reported.`: the meeting ran and shipped nothing. That is
   coverage, not a gap.
 
-The labels are hints; this run sorts the entry by the four-line rules below.
+The labels are hints; this run sorts the entry by the line rules below.
 Fill Delivery from shipped lines first and use `Decided` lines only within the
 item budget that is left. A `Decided` line you keep goes in the entry, on the
 line its effect belongs to (usually Delivery). It is a decision, not a
@@ -149,7 +149,7 @@ skill only that person can run.
 
 The runner is not the approver. The draft always goes back to the group.
 
-## The four lines, kept apart
+## The lines, kept apart
 
 Brand activation and legal status are not one thing. Never report them as one,
 because a reader who needs one of them would have to unpick the other.
@@ -232,8 +232,9 @@ brand name is not taking a fact from them.
 
 ## Rule 3 — stay inside the week
 
-Only what was said in that week's dailies, plus what the runner supplies and
-the fixed number sources below. The collected blocks are that week's dailies,
+Only what was said in that week's dailies, plus what the runner supplies, the
+fixed number sources below, and, for the two extra lines, the sources the
+handbook's `updates/README.md` names. The collected blocks are that week's dailies,
 already extracted and confirmed. Nothing from other weeks, other meetings or
 prior knowledge.
 
@@ -292,9 +293,13 @@ anomaly, and it is not caveated in the entry.
 4. secondary CTR
 5. dismiss rate
 6. reconciled purchases, with revenue and the "preliminary" marker
-7. Hubert sign-ups, written `<n> Hubert sign-ups (free, no revenue)`, from the
-   `hub-daily-report` sign-ups query for the same window. A sign-up is free, so
-   it is never added to purchases or revenue.
+7. Hubert sign-ups, written `<n> Hubert sign-ups (free, no revenue)`: every
+   new Hubert account in the same window, from whatever source, read from the
+   sign-ups source the handbook's `updates/README.md` names. Never a count of
+   sign-ups from notifications only. With no source named, or a window the
+   source has not reached yet, mark it unavailable and say why; never write 0
+   for a missing figure. A sign-up is free, so it is never added to purchases
+   or revenue.
 
 If one genuinely cannot be computed, publish the line with it marked
 unavailable and say why in the draft. Never silently shorten the line.
@@ -316,7 +321,9 @@ entry's week. When that page names no source for a line, leave the line out.
   week, each with its link. Never last week's work, and never a plan written
   as if it were done. End with `Working artifacts:` and the links posted that
   week, then `Week plan:` and its link. A source with nothing that week is a
-  point in the confirm block, not text in the entry.
+  point in the confirm block, not text in the entry. When every source is
+  empty, write `Marketing and AI: none this week` and name the empty sources in
+  the confirm block.
 
 Both lines sit outside the word budget, the item count and the write gate's
 word delta. On a rerun, keep them as they are unless a source has new material.
@@ -434,7 +441,7 @@ never in the file, because merging publishes the file as it stands.
 - [ ] No number appears on two of those lines
 - [ ] Window is `D` − 11 to `D` − 5, from the entry's own date, never from today
 - [ ] Every item names its subject and passes the "what changed" test
-- [ ] Every item traceable to this week's dailies, that week's `decisions/`, or the runner
+- [ ] Every item traceable to this week's dailies, that week's `decisions/`, the runner, or the sources `updates/README.md` names
 - [ ] Every squad's dailies represented, not just three days' worth from one
 - [ ] Per-notification count read from the family flags in `features/production.json`, never from `allow-notifications.json` alone, `demosite` excluded
 - [ ] Privacy updated count read from `brand-privacy-status.md`, done means `cross-brand` notification clause and account activation ✅, ⚠️ does not count
