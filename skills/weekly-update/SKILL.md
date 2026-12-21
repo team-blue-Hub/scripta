@@ -233,8 +233,8 @@ brand name is not taking a fact from them.
 ## Rule 3 — stay inside the week
 
 Only what was said in that week's dailies, plus what the runner supplies, the
-fixed number sources below, and, for the two extra lines, the sources the
-handbook's `updates/README.md` names. The collected blocks are that week's dailies,
+fixed number sources below, and, for the two extra lines and the sign-ups
+metric, the sources the handbook's `updates/README.md` names. The collected blocks are that week's dailies,
 already extracted and confirmed. Nothing from other weeks, other meetings or
 prior knowledge.
 
@@ -250,7 +250,8 @@ PM can put it back rather than discover the gap later.
 | What was decided | The `Decided` lines in the blocks; the handbook's `decisions/` for the same dates, on `main` and on open `digest/*` branches, where a day has no block | The digest already attributed these. A decision is an item when a reader outside the team would see its effect: what a brand gets, what a notification does, what the product now is. A decision about how the team itself runs is not |
 | Privacy updated count | The handbook's `engineering/brand-privacy-status.md` | Done means the notification clause is in status `cross-brand` **and** the account activation column is ✅. A ⚠️ does not count: it marks a clause that is there but does not hold, so the control does not pass. Reported on the legal line, not activation |
 | Per-notification counts | config-store, `features/production.json` | Count brands with at least one notification family flag enabled: `tldNotifications`, `tldCctldNotifications`, `socialNotifications`, `windsorNotifications`, `welcomeNotification`. A brand in `content/allow-notifications.json` with no family armed is not counted. `demosite` is not a brand |
-| Performance numbers | The `hub-daily-report` skill's own queries and exclusions | Never write new SQL for these |
+| Performance numbers | The `hub-daily-report` skill's own queries and exclusions | Never write new SQL for these. Sign-ups are the exception: see the next row |
+| Hubert sign-ups (metric 7) | The sign-ups source the handbook's `updates/README.md` names | Never a `hub-daily-report` query: its sign-ups query counts only sign-ups from a notification |
 
 ## Coverage
 
