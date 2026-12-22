@@ -250,7 +250,7 @@ PM can put it back rather than discover the gap later.
 | What was decided | The `Decided` lines in the blocks; the handbook's `decisions/` for the same dates, on `main` and on open `digest/*` branches, where a day has no block | The digest already attributed these. A decision is an item when a reader outside the team would see its effect: what a brand gets, what a notification does, what the product now is. A decision about how the team itself runs is not |
 | Privacy updated count | The handbook's `engineering/brand-privacy-status.md` | Done means the notification clause is in status `cross-brand` **and** the account activation column is ✅. A ⚠️ does not count: it marks a clause that is there but does not hold, so the control does not pass. Reported on the legal line, not activation |
 | Per-notification counts | config-store, `features/production.json` | Count brands with at least one notification family flag enabled: `tldNotifications`, `tldCctldNotifications`, `socialNotifications`, `windsorNotifications`, `welcomeNotification`. A brand in `content/allow-notifications.json` with no family armed is not counted. `demosite` is not a brand |
-| Performance numbers | The `hub-daily-report` skill's own queries and exclusions | Never write new SQL for these. Sign-ups are the exception: see the next row |
+| Performance numbers | The `hub-daily-report` skill's own queries and exclusions | Never write new SQL for these. Sign-ups (metric 7) come from the next row's source instead |
 | Hubert sign-ups (metric 7) | The sign-ups source the handbook's `updates/README.md` names | Never a `hub-daily-report` query: its sign-ups query counts only sign-ups from a notification |
 
 ## Coverage
@@ -447,6 +447,7 @@ never in the file, because merging publishes the file as it stands.
 - [ ] Per-notification count read from the family flags in `features/production.json`, never from `allow-notifications.json` alone, `demosite` excluded
 - [ ] Privacy updated count read from `brand-privacy-status.md`, done means `cross-brand` notification clause and account activation ✅, ⚠️ does not count
 - [ ] All seven frozen metrics present, in order, verb is "viewed", sign-ups never added to purchases
+- [ ] Sign-ups (metric 7) taken from the source `updates/README.md` names, marked unavailable when no source is named or the source has not reached the window, never written as 0
 - [ ] Feature videos and Marketing and AI lines present when `updates/README.md` names their sources, each item linked, nothing from another week
 - [ ] Word count measured, at or under 350 and not over the previous entry
 - [ ] Around 12 items, none kept to pad
