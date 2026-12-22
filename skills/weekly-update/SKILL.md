@@ -447,7 +447,7 @@ never in the file, because merging publishes the file as it stands.
 - [ ] Per-notification count read from the family flags in `features/production.json`, never from `allow-notifications.json` alone, `demosite` excluded
 - [ ] Privacy updated count read from `brand-privacy-status.md`, done means `cross-brand` notification clause and account activation ✅, ⚠️ does not count
 - [ ] All seven frozen metrics present, in order, verb is "viewed", sign-ups never added to purchases
-- [ ] Sign-ups (metric 7) taken from the source `updates/README.md` names, marked unavailable when there is none, never written as 0
+- [ ] Sign-ups (metric 7) taken from the source `updates/README.md` names, marked unavailable when no source is named or the source has not reached the window, never written as 0
 - [ ] Feature videos and Marketing and AI lines present when `updates/README.md` names their sources, each item linked, nothing from another week
 - [ ] Word count measured, at or under 350 and not over the previous entry
 - [ ] Around 12 items, none kept to pad
