@@ -236,7 +236,8 @@ Only what was said in that week's dailies, plus what the runner supplies, the
 fixed number sources below, and, for the two extra lines and the sign-ups
 metric, the sources the handbook's `updates/README.md` names. The collected blocks are that week's dailies,
 already extracted and confirmed. Nothing from other weeks, other meetings or
-prior knowledge.
+prior knowledge. One exception: lines held at last week's cut-off, see "The PM
+review".
 
 Anything dropped for being out of scope is listed at the end of the draft, so a
 PM can put it back rather than discover the gap later.
@@ -434,7 +435,16 @@ backups in order. They are set once, not every week.
 - Ask each PM to confirm their own lines by the cut-off. When a PM is off, ask the
   first backup, then the second.
 - Lines nobody confirmed by the cut-off leave this week's entry and wait for the
-  next one. List them in the PR body. One absence never holds the update back.
+  next one. List them in the PR body under `Held for next week`, each with its PM,
+  its evidence and the week it was finished. One absence never holds the update back.
+- **Pick up last week's held lines.** On every run, read the body of the previous
+  week's PR, merged or open (`gh pr list --state all --head weekly-update/<YYYY>-week-<NN>`).
+  Ask each PM again about the lines under `Held for next week`. A confirmed line goes
+  in this week's entry and says which week it was finished. A line still unconfirmed
+  at the cut-off goes under this PR's own `Held for next week`. Drop one only when its
+  PM says so.
+- Performance is never held or shortened. Its figures come from the fixed sources, so
+  it goes out complete, and the PR body names any figure nobody confirmed.
 - With no cut-off or backups named there, the PMs confirm as before.
 
 The runner still does not merge their own entry.
@@ -462,14 +472,19 @@ names the page's address and its content file. Without them, skip this section.
    Add `recorded` when it was filmed on a day outside that week. `where` is `live` only
    when customers have the feature today, so check the releases on every run. Fill in
    `changed` only for something switched on in staging: a merged pull request can sit
-   behind a flag that is off.
+   behind a flag that is off. When a staging clip goes live, set `where` to `live` and
+   `live_since` to that week's entry date, and give `changed` a `changed_since` the same
+   way, so past weeks stay as they were.
 6. **Changelogs:** the public one lists only what customers can use today. An unfixed
    security weakness goes in neither.
 7. **Build it:** `python3 scripts/page.py <content.json> <folder> --archive <handbook>/updates`.
-   It stops when an image or a clip is missing. Look at it in light, dark and phone
-   width.
+   The build needs the images and clips of every week in `<folder>/media`. When yours
+   lacks some, copy them from the live page first. It stops when one is missing. Look
+   at it in light, dark and phone width.
 8. **Update the page at its existing address, after the PMs confirmed.** Never make a
-   second page for a new week. When the address is a Claude artifact:
+   second page for a new week. First bring this week's object in the content file in
+   line with the confirmed entry, corrections and removed lines included, then run step 7
+   again. Upload only that build. When the address is a Claude artifact:
    - Read its live version and file list with the artifact tools first. If someone
      changed the page since the last build, stop and show the runner.
    - Upload the new `index.html` and any new media to that same artifact, on top of the
@@ -498,7 +513,7 @@ on a public site.
 - [ ] No number appears on two of those lines
 - [ ] Window is `D` − 11 to `D` − 5, from the entry's own date, never from today
 - [ ] Every item names its subject and passes the "what changed" test
-- [ ] Every item traceable to this week's dailies, that week's `decisions/`, the runner, or the sources `updates/README.md` names
+- [ ] Every item traceable to this week's dailies, that week's `decisions/`, the runner, the sources `updates/README.md` names, or last week's `Held for next week`
 - [ ] Every squad's dailies represented, not just three days' worth from one
 - [ ] Per-notification count read from the family flags in `features/production.json`, never from `allow-notifications.json` alone, `demosite` excluded
 - [ ] Privacy updated count read from `brand-privacy-status.md`, done means `cross-brand` notification clause and account activation ✅, ⚠️ does not count
@@ -518,5 +533,6 @@ on a public site.
 - [ ] Delivery filled from shipped lines first; any `Decided` line kept is named in the confirm block
 - [ ] No collected section in the file when the PR is marked ready
 - [ ] PR title is `weekly update: week <NN>`, with no "do not merge", and the body has no do-not-merge line, with the rest of the body kept
-- [ ] Unconfirmed lines after the cut-off moved to next week and listed in the PR body
-- [ ] When the handbook names a page: every figure traceable, missing ones `null`, clips labelled live or staging from today's releases, same address updated after the PMs confirmed
+- [ ] Last week's PR body read for held lines, each one confirmed, held again or dropped by its PM
+- [ ] Unconfirmed lines after the cut-off listed in the PR body under `Held for next week`, Performance complete
+- [ ] When the handbook names a page: every figure traceable, missing ones `null`, clips labelled live or staging from today's releases, page rebuilt from the confirmed entry before the same address is updated

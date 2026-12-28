@@ -86,7 +86,7 @@
       ],
       "shipped": [
         {
-          "date": "13 Jan",
+          "date": "30 Dec",
           "status": "Live",
           "title": "Example notification",
           "text": "One brand’s customers now see an example notification.",
@@ -175,7 +175,7 @@
       ],
       "shipped": [
         {
-          "date": "13 Jan",
+          "date": "6 Jan",
           "status": "Live",
           "title": "Example notification",
           "text": "One brand’s customers now see an example notification.",
@@ -185,9 +185,33 @@
           ],
           "illustration": "<svg viewBox=\"0 0 320 60\" role=\"img\" aria-label=\"Example\"><rect width=\"320\" height=\"60\" rx=\"12\" fill=\"#555ac2\"/></svg>",
           "caption": "Illustration made for this page, not a screenshot."
+        },
+        {
+          "date": "5 Jan",
+          "status": "Staging",
+          "title": "Example item with its own clip",
+          "text": "A clip named here is shown on the item and left out of Feature videos.",
+          "link": [
+            "Source",
+            "https://example.com/issue"
+          ],
+          "video": "item-clip"
         }
       ],
-      "marketing": [],
+      "marketing": [
+        {
+          "date": "7 Jan",
+          "status": "Live",
+          "title": "Example item with a screenshot",
+          "text": "A page customers can open today.",
+          "link": [
+            "Page",
+            "https://example.com/page"
+          ],
+          "image": "example-page.jpg",
+          "alt": "The example page on a laptop"
+        }
+      ],
       "decisions": [
         [
           "Example decision.",

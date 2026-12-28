@@ -13,6 +13,7 @@ import html
 import json
 import re
 import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 CSS = """:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root{color-scheme:light dark;--canvas:light-dark(#f8f9fc,#0E1D43);--card:light-dark(#fff,#152A5A);--ink:light-dark(#101329,#EEF3FF);--ink2:light-dark(#5B6A88,#B3C4E8);--line:light-dark(#e3e6ef,#2B385A);--soft:light-dark(#f2f4fc,#24365E);--brand:light-dark(#555ac2,#7BA3ED);--ok:light-dark(#06994E,#65D68A);--muted:light-dark(#B9C2D6,#707F9D);--warn:light-dark(#885703,#FFBE6B)}
@@ -70,10 +71,33 @@ def long_date(d):
     return f"{d.day} {d:%B %Y}"
 
 
+# An access key in a link ("?sk=..."), as written or with its "&" escaped.
+KEYED = re.compile(r"(?:[?&#]|&amp;)sk=", re.I)
+
+
 def url(u):
     if not re.match(r"https?://", u):
         sys.exit(f"Not a web address: {u}")
+    if KEYED.search(u):
+        sys.exit(f"This link carries an access key, use one without it: {re.split('[?#]', u)[0]}")
     return E(u, quote=True)
+
+
+class Drawing(HTMLParser):
+    """An illustration goes into the page as it is, so stop on anything that could run or load something."""
+    TAGS = set("svg g path rect circle ellipse line polyline polygon text tspan title desc defs lineargradient radialgradient stop clippath div span p b i u s em strong mark br small ul ol li".split())
+
+    def handle_starttag(self, tag, attrs):
+        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "xlink:href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import", v or "", re.I))]
+        if tag not in self.TAGS or bad:
+            sys.exit(f"Not allowed in an illustration: <{tag}{' ' + bad[0] if bad else ''}>")
+
+
+def drawing(x):
+    d = Drawing()
+    d.feed(x)
+    d.close()
+    return x
 
 
 def num(v, cur=""):
@@ -83,7 +107,7 @@ def num(v, cur=""):
 def plan_line(v, plan, cur="", gap=None, note=""):
     if v is None or plan is None:
         return "Plan " + num(plan, cur)
-    d = abs(v - plan) if gap is None else gap
+    d = round(abs(v - plan), 2) if gap is None else gap
     where = "On plan" if d == 0 else f"{cur}{d:,} {'above' if v > plan else 'below'} plan"
     return f"{where} ({cur}{plan:,}){', ' + E(note) if note else ''}"
 
@@ -105,18 +129,23 @@ def item(e):
     elif e.get("image"):
         v = f'<img src="media/{E(e["image"], quote=True)}" alt="{E(e["alt"], quote=True)}" loading="lazy" width="1280" height="720" style="height:auto">'
     else:
-        v = e.get("illustration", "")
+        v = drawing(e.get("illustration") or "")
     cap = f'<p class="cap">{E(e["caption"])}</p>' if e.get("caption") else ""
     vis = f'<div class="vis">{v}{cap}</div>' if v or cap else ""
     label, link = e["link"]
     return f'<article class="e"><div class="when">{E(e["date"])}<span class="chip {E(e["status"], quote=True)}">{E(e["status"])}</span></div><div><h3>{E(e["title"])}</h3><p>{E(e["text"])}</p><a href="{url(link)}">{E(label)}</a>{vis}</div></article>'
 
 
+def place(v, date):
+    """A clip that went live later stays on staging in the weeks before."""
+    return "staging" if v["where"] == "live" and v.get("live_since", date) > date else v["where"]
+
+
 def clip(v, date):
     new = f'New, recorded {E(v["recorded"])}' if v.get("recorded") else "New this week"
     tag = new if v["since"] == date else f"Same clip since week {week_no(v['since'])}"
-    changed = f'<p><b>Changed on staging since this clip:</b> {E(v["changed"])}</p>' if v.get("changed") and date > v["since"] else ""
-    return f'<div>{player(v["file"], v["title"])}<p class="tags"><span class="st">{"Live" if v["where"] == "live" else "Staging"}</span><span class="chip">{tag}</span></p><h4>{E(v["title"])}</h4><p>{E(v["text"])}</p>{changed}</div>'
+    changed = f'<p><b>Changed on staging since this clip:</b> {E(v["changed"])}</p>' if v.get("changed") and date > v["since"] and date >= v.get("changed_since", date) else ""
+    return f'<div>{player(v["file"], v["title"])}<p class="tags"><span class="st">{"Live" if place(v, date) == "live" else "Staging"}</span><span class="chip">{tag}</span></p><h4>{E(v["title"])}</h4><p>{E(v["text"])}</p>{changed}</div>'
 
 
 def clips(videos, w):
@@ -128,19 +157,21 @@ def clips(videos, w):
     if show and not any(v["since"] == w["date"] for v in videos):
         out += f'<p class="sub">No new feature clips this week. The latest are from week {week_no(max(v["since"] for v in show))}.</p>'
     for k, t, d in (("live", "Live for customers", "Customers can use this today."), ("staging", "On staging only", "Customers don’t have this yet.")):
-        part = [v for v in show if v["where"] == k]
+        part = [v for v in show if place(v, w["date"]) == k]
         if part:
             out += f'<section class="pan {k}"><h3>{t} <span>{len(part)} {"clip" if len(part) == 1 else "clips"}</span></h3><p>{d}</p><div class="vids">' + "".join(clip(v, w["date"]) for v in part) + "</div></section>"
     return out
 
 
 def trend(t):
-    high = max(v for _, v in t)
+    high = max((v for _, v in t if v is not None), default=0) or 1
     out = ""
     for i, (d, v) in enumerate(t):
-        h, x = 110 * v / high, 10 + i * 150
-        out += f'<rect x="{x}" y="{140 - h:.0f}" width="110" height="{h:.0f}" rx="6" style="fill:var(--{"brand" if i == len(t) - 1 else "muted"})"/><text class="v" x="{x + 55}" y="{132 - h:.0f}" text-anchor="middle">{v}k</text><text x="{x + 55}" y="160" text-anchor="middle">{E(d)}</text>'
-    label = E(", ".join(f"{d}: {v} thousand" for d, v in t), quote=True)
+        h, x = 110 * (v or 0) / high, 10 + i * 150
+        if v is not None:
+            out += f'<rect x="{x}" y="{140 - h:.0f}" width="110" height="{h:.0f}" rx="6" style="fill:var(--{"brand" if i == len(t) - 1 else "muted"})"/>'
+        out += f'<text class="v" x="{x + 55}" y="{132 - h:.0f}" text-anchor="middle">{NA if v is None else f"{v}k"}</text><text x="{x + 55}" y="160" text-anchor="middle">{E(d)}</text>'
+    label = E(", ".join(f"{d}: {NA if v is None else f'{v} thousand'}" for d, v in t), quote=True)
     return f'<svg viewBox="0 0 {len(t) * 150 - 20} 168" role="img" aria-label="{label}">{out}</svg>'
 
 
@@ -162,9 +193,18 @@ def section(title, body):
 NONE = '<p class="sub">Nothing this week.</p>'
 
 
+def arr_year(w):
+    """The year named by the year-to-date figure, so the note under the figures always matches it."""
+    for x in w["arr"]:
+        m = re.search(r"\b20\d\d\b", x["name"])
+        if m:
+            return m[0]
+    sys.exit(f'Week of {w["date"]}: "arr_viewed" needs a figure in "arr" that names its year, such as "2027 to date".')
+
+
 def week_view(c, w, top, hidden):
     n, people, views = week_no(w["date"]), w["people"], w["views"]
-    seen = f' With those, {(day(w["date"]) - datetime.timedelta(days=11)).year} stands at {num(w["arr_viewed"], "€")}.' if w.get("arr_viewed") is not None else ""
+    seen = f' With those, {arr_year(w)} stands at {num(w["arr_viewed"], "€")}.' if w.get("arr_viewed") is not None else ""
     arr_note = f'''<p class="note">The team.blue brands make these sales and keep the revenue. The Hub doesn’t sell anything here. The figures show the yearly value of the brands’ new recurring sales that we attribute to the Hub’s notifications and footer.</p><p class="note"><b>Expanded</b> means the customer expanded the notification before buying, whether or not they clicked. Sales where the customer only viewed the notification are left out.{seen} The plan includes them, so this comparison is stricter than the plan.</p>'''
     chart = f'<div class="trend"><b>All notifications viewed, by week starting</b>{trend(w["trend"])}</div>' if w.get("trend") else ""
     notes = "".join(f'<p class="note">{E(x)}</p>' for x in w.get("notes", []))
@@ -188,16 +228,19 @@ def week_view(c, w, top, hidden):
 def markdown(s):
     s = E(s)
     # A link that carries an access key must never be repeated on the page: keep its words only.
-    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: m[1] if "sk=" in m[2] else f'<a href="{m[2]}">{m[1]}</a>', s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: m[1] if KEYED.search(m[2]) else f'<a href="{m[2]}">{m[1]}</a>', s)
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
+    s = re.sub(r'(?<!")https?://[^\s<>"]+', lambda m: "(link removed)" if KEYED.search(m[0]) else m[0], s)
     return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s).replace("**", "")
 
 
 def old_view(c, path, top):
     d = path.name[:10]
-    out = ""
+    out, notes = "", False
     for line in path.read_text(encoding="utf-8").split("---", 2)[-1].splitlines():
-        line = line.strip().lstrip("-* ").strip()
+        if re.match(r"##? ", line):
+            notes = bool(re.match(r"## From the dailies", line, re.I))  # working notes a digest left behind
+        line = "" if notes else line.strip().lstrip("-* ").strip()
         if not line or line.startswith("#"):
             continue
         m = re.match(r"\**([A-Z][\w ,()-]{2,60}?)\**:\**\s+(.+)", line)
@@ -225,7 +268,24 @@ def log_views(j, top_in, top_pub):
     return a + "</main>" + b + "</main>"
 
 
+def check(c, archive):
+    """Stop on mistakes that would otherwise leave something out without a word."""
+    dates = [w["date"] for w in c["weeks"]]
+    twice = sorted({d for d in dates if dates.count(d) > 1})
+    if twice:
+        sys.exit("More than one week with the date " + ", ".join(twice))
+    for v in c.get("videos", []):
+        if v["where"] not in ("live", "staging"):
+            sys.exit(f'Clip {v["file"]}: "where" is live or staging, not {v["where"]}')
+    for x in (c.get("changelog") or {}).get("internal", []):
+        if x["state"] not in [k for k, *_ in STATES]:
+            sys.exit(f'Changelog "{x["title"]}": unknown state {x["state"]}')
+    if archive and not any(Path(archive).glob("????-??-??-week-*.md")):
+        sys.exit(f"No weekly entries in {archive}")
+
+
 def build(c, archive=None):
+    check(c, archive)
     weeks = sorted(c["weeks"], key=lambda w: w["date"], reverse=True)
     done = {w["date"] for w in weeks}
     old = sorted((p for p in Path(archive).glob("????-??-??-week-*.md") if p.name[:10] not in done), reverse=True) if archive else []
@@ -238,6 +298,8 @@ def build(c, archive=None):
     body += "".join(old_view(c, p, top("")) for p in old)
     if log:
         body += log_views(log, top("changelog"), top("changelog-public"))
+    if KEYED.search(body):
+        sys.exit("A text in the content file has a link with an access key. Remove it, then build again.")
     return f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{E(c["title"])}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style></head><body>{body}{JS}'''
 
 

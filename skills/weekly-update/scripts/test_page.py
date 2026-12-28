@@ -78,6 +78,68 @@ class PageTest(unittest.TestCase):
         self.assertNotIn("sk=abc", html)
         self.assertNotIn("Has a page", html)
 
+    def test_year_in_the_note_matches_the_figure(self):
+        # The first normal run: 8 January measures from 28 December, the figure is 2027's.
+        self.assertIn("With those, 2027 stands at €150", self.view(page.build(self.c), "week-2027-01"))
+        self.c["weeks"][1]["arr"][-1]["name"] = "Year to date"
+        with self.assertRaises(SystemExit):
+            page.build(self.c)
+
+    def test_trend_with_a_missing_figure_or_only_zeros(self):
+        v = page.trend([["21 Dec", 1.2], ["28 Dec", None]])
+        self.assertEqual(v.count("<rect"), 1)
+        self.assertIn(">not available</text>", v)
+        self.assertIn("28 Dec: not available", v)
+        self.assertIn(">0k</text>", page.trend([["21 Dec", 0], ["28 Dec", 0]]))
+        self.assertNotIn("<rect", page.trend([["21 Dec", None]]))
+
+    def test_archive_leaves_out_working_notes(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "2026-10-09-week-41.md").write_text("---\ntitle: x\n---\n# Week 41\nDelivery: published\n\n## From the dailies (the Friday run deletes this section)\n\n### 2026-10-09 · Daily\n- Delivery: working note (Someone, 00:01:02: \"quote\")\n\n## Later part\nStill published", encoding="utf-8")
+            html = page.build(self.c, d)
+        self.assertIn("published", html)
+        self.assertIn("Still published", html)
+        self.assertNotIn("working note", html)
+        self.assertNotIn("00:01:02", html)
+
+    def test_access_keys_never_reach_the_page(self):
+        for bad in ("https://example.com/a?sk=abc", "https://example.com/a?x=1&sk=abc"):
+            self.assertNotIn("abc", page.markdown(f"See {bad} and [doc]({bad})"))
+            for change in (lambda w: w.update(entry_url=bad), lambda w: w["shipped"][0].update(link=["x", bad]), lambda w: w.update(decisions=[["x", bad]]), lambda w: w.update(highlights=[f"See {bad}"])):
+                c = copy.deepcopy(self.c)
+                change(c["weeks"][1])
+                with self.assertRaises(SystemExit) as e:
+                    page.build(c)
+                self.assertNotIn("abc", str(e.exception))
+        self.assertIn('href="https://example.com/a?task=1"', page.markdown("[doc](https://example.com/a?task=1)"))
+
+    def test_past_weeks_keep_a_clip_as_it_was(self):
+        self.c["videos"][0].update(live_since="2027-01-08", changed="new text.", changed_since="2027-01-15")
+        html = page.build(self.c)
+        self.assertIn("On staging only", self.view(html, "week-2027-53"))
+        self.assertNotIn("Live for customers", self.view(html, "week-2027-53"))
+        self.assertIn("Live for customers", self.view(html, "week-2027-01"))
+        self.assertNotIn("new text.", html)
+
+    def test_silent_mistakes_stop_the_build(self):
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(SystemExit):
+            page.build(self.c, d)
+        for change in (lambda c: c["weeks"].append(c["weeks"][0]), lambda c: c["videos"][0].update(where="prod"), lambda c: c["changelog"]["internal"][0].update(state="done")):
+            c = copy.deepcopy(self.c)
+            change(c)
+            with self.assertRaises(SystemExit):
+                page.build(c)
+
+    def test_gap_with_cents_is_rounded(self):
+        self.assertEqual(page.plan_line(1234.56, 1300.1, "€"), "€65.54 below plan (€1,300.1)")
+
+    def test_illustration_cannot_run_or_load_anything(self):
+        for bad in ("<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<img src="x">', '<svg><a href="javascript:x"></a></svg>', '<div style="background:url(https://example.com/x)"></div>', "<svg><foreignObject></foreignObject></svg>", "<style>*{}</style>"):
+            with self.assertRaises(SystemExit):
+                page.drawing(bad)
+        ok = '<div class="ill"><svg viewBox="0 0 1 1"><path d="M0 0" fill="url(#g)"/></svg><b>x</b></div>'
+        self.assertEqual(page.drawing(ok), ok)
+
     def test_changelog_sections_have_buttons_with_counts(self):
         v = self.view(page.build(self.c), "changelog")
         for key, *_ in page.STATES:
