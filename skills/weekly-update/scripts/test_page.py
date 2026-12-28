@@ -43,6 +43,17 @@ class PageTest(unittest.TestCase):
         self.assertIn("New this week", staging)
         self.assertNotIn("Example staging clip", old)
 
+    def test_new_clip_replaces_the_old_one_from_its_week_on(self):
+        old = self.c["videos"][0]
+        self.c["videos"].append({**old, "file": "newer", "title": "Newer clip", "since": "2027-01-08", "replaces": old["file"], "recorded": "9 January"})
+        html = page.build(self.c)
+        new, before = self.view(html, "week-2027-01"), self.view(html, "week-2027-53")
+        self.assertIn("Newer clip", new)
+        self.assertIn("New, recorded 9 January", new)
+        self.assertNotIn(old["title"], new)
+        self.assertIn(old["title"], before)
+        self.assertNotIn("Newer clip", before)
+
     def test_change_shows_only_after_the_clip_week(self):
         self.c["videos"][1]["since"] = "2027-01-01"
         html = page.build(self.c)

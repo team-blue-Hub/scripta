@@ -457,7 +457,9 @@ names the page's address and its content file. Without them, skip this section.
    neither, draw a simple illustration and caption it "Illustration made for this
    page, not a screenshot."
 5. **Clips:** keep them in `videos` week after week until a newer clip replaces them.
-   `since` is the entry date of the week the clip was made. `where` is `live` only
+   Never delete the old clip: give the new one `replaces` with the old clip's `file`, so
+   past weeks keep theirs. `since` is the entry date of the week the clip belongs to.
+   Add `recorded` when it was filmed on a day outside that week. `where` is `live` only
    when customers have the feature today, so check the releases on every run. Fill in
    `changed` only for something switched on in staging: a merged pull request can sit
    behind a flag that is off.
@@ -467,7 +469,15 @@ names the page's address and its content file. Without them, skip this section.
    It stops when an image or a clip is missing. Look at it in light, dark and phone
    width.
 8. **Update the page at its existing address, after the PMs confirmed.** Never make a
-   second page for a new week. The runner decides who can open it.
+   second page for a new week. When the address is a Claude artifact:
+   - Read its live version and file list with the artifact tools first. If someone
+     changed the page since the last build, stop and show the runner.
+   - Upload the new `index.html` and any new media to that same artifact, on top of the
+     live version. Leave the files already there, and leave who can open it as it is.
+   - Read it back and check that the new week is the first one.
+
+   A scheduled run with nobody watching stops after step 7. The runner does this step
+   in their own session once the entry is confirmed.
 
 The content file and the built page hold real figures. They never go in this repo or
 on a public site.

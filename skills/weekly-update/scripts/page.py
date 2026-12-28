@@ -113,14 +113,17 @@ def item(e):
 
 
 def clip(v, date):
-    tag = "New this week" if v["since"] == date else f"Same clip since week {week_no(v['since'])}"
+    new = f'New, recorded {E(v["recorded"])}' if v.get("recorded") else "New this week"
+    tag = new if v["since"] == date else f"Same clip since week {week_no(v['since'])}"
     changed = f'<p><b>Changed on staging since this clip:</b> {E(v["changed"])}</p>' if v.get("changed") and date > v["since"] else ""
     return f'<div>{player(v["file"], v["title"])}<p class="tags"><span class="st">{"Live" if v["where"] == "live" else "Staging"}</span><span class="chip">{tag}</span></p><h4>{E(v["title"])}</h4><p>{E(v["text"])}</p>{changed}</div>'
 
 
 def clips(videos, w):
     used = {e.get("video") for e in w["shipped"]}
-    show = [v for v in videos if v["since"] <= w["date"] and v["file"] not in used]
+    # A clip that replaces another takes its place from its own week on. Older weeks keep the old one.
+    gone = {v["replaces"] for v in videos if v.get("replaces") and v["since"] <= w["date"]}
+    show = sorted((v for v in videos if v["since"] <= w["date"] and v["file"] not in used | gone), key=lambda v: v["since"], reverse=True)
     out = ""
     if show and not any(v["since"] == w["date"] for v in videos):
         out += f'<p class="sub">No new feature clips this week. The latest are from week {week_no(max(v["since"] for v in show))}.</p>'
