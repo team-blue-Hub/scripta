@@ -426,6 +426,52 @@ The confirm block and the dropped list sit outside the word budget. They are
 for the PMs, and they do not go out with the entry: they go in the PR body,
 never in the file, because merging publishes the file as it stands.
 
+## The PM review
+
+The handbook's `updates/README.md` names the Friday cut-off, and for each PM two
+backups in order. They are set once, not every week.
+
+- Ask each PM to confirm their own lines by the cut-off. When a PM is off, ask the
+  first backup, then the second.
+- Lines nobody confirmed by the cut-off leave this week's entry and wait for the
+  next one. List them in the PR body. One absence never holds the update back.
+- With no cut-off or backups named there, the PMs confirm as before.
+
+The runner still does not merge their own entry.
+
+## The page
+
+The readable version of the entry: one page with every week, past updates, feature
+clips and, when kept, the two changelogs. Build it only when `updates/README.md`
+names the page's address and its content file. Without them, skip this section.
+
+1. **Fill in the content file** once the entry is drafted. Add one object to `weeks`,
+   in the shape of `scripts/example-page.json` (its figures are made up). Take every
+   figure from the entry or the forecast. A figure neither has is `null`, and the
+   page then says "not available". Never estimate one.
+2. **Highlights:** three or four lines, absolute numbers against plan, no percentages.
+3. **Attributed ARR:** the brands make the sale and keep the revenue. Write "ARR
+   attributed to the Hub", never "our revenue". Use the expanded figure for the week,
+   the quarter and the year. Write "notification", never "card".
+4. **Visuals:** every shipped and marketing item gets a clip or a screenshot. With
+   neither, draw a simple illustration and caption it "Illustration made for this
+   page, not a screenshot."
+5. **Clips:** keep them in `videos` week after week until a newer clip replaces them.
+   `since` is the entry date of the week the clip was made. `where` is `live` only
+   when customers have the feature today, so check the releases on every run. Fill in
+   `changed` only for something switched on in staging: a merged pull request can sit
+   behind a flag that is off.
+6. **Changelogs:** the public one lists only what customers can use today. An unfixed
+   security weakness goes in neither.
+7. **Build it:** `python3 scripts/page.py <content.json> <folder> --archive <handbook>/updates`.
+   It stops when an image or a clip is missing. Look at it in light, dark and phone
+   width.
+8. **Update the page at its existing address, after the PMs confirmed.** Never make a
+   second page for a new week. The runner decides who can open it.
+
+The content file and the built page hold real figures. They never go in this repo or
+on a public site.
+
 ## Style
 
 - Past tense, active voice, direct.
@@ -462,3 +508,5 @@ never in the file, because merging publishes the file as it stands.
 - [ ] Delivery filled from shipped lines first; any `Decided` line kept is named in the confirm block
 - [ ] No collected section in the file when the PR is marked ready
 - [ ] PR title is `weekly update: week <NN>`, with no "do not merge", and the body has no do-not-merge line, with the rest of the body kept
+- [ ] Unconfirmed lines after the cut-off moved to next week and listed in the PR body
+- [ ] When the handbook names a page: every figure traceable, missing ones `null`, clips labelled live or staging from today's releases, same address updated after the PMs confirmed
