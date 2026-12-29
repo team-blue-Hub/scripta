@@ -108,7 +108,7 @@ def drawing(x):
     for el in list(root.iter())[1:]:
         tag = el.tag.split("}")[-1].lower()
         attrs = [(k.split("}")[-1].lower(), v) for k, v in el.attrib.items()]
-        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import", v, re.I))]
+        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import|image-set|\\", v, re.I))]
         if tag not in DRAWING_TAGS or bad:
             sys.exit(f"Not allowed in an illustration: <{tag}{' ' + bad[0] if bad else ''}>")
     return x
