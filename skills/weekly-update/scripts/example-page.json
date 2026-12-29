@@ -15,7 +15,8 @@
       "text": "What it shows.",
       "where": "staging",
       "since": "2027-01-08",
-      "changed": "the button has new text."
+      "changed": "the button has new text.",
+      "changed_since": "2027-01-15"
     }
   ],
   "weeks": [

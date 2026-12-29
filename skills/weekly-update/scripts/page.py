@@ -13,7 +13,8 @@ import html
 import json
 import re
 import sys
-from html.parser import HTMLParser
+import urllib.parse
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 CSS = """:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root{color-scheme:light dark;--canvas:light-dark(#f8f9fc,#0E1D43);--card:light-dark(#fff,#152A5A);--ink:light-dark(#101329,#EEF3FF);--ink2:light-dark(#5B6A88,#B3C4E8);--line:light-dark(#e3e6ef,#2B385A);--soft:light-dark(#f2f4fc,#24365E);--brand:light-dark(#555ac2,#7BA3ED);--ok:light-dark(#06994E,#65D68A);--muted:light-dark(#B9C2D6,#707F9D);--warn:light-dark(#885703,#FFBE6B)}
@@ -75,28 +76,41 @@ def long_date(d):
 KEYED = re.compile(r"(?:[?&#]|&amp;)sk=", re.I)
 
 
+def keyed(s):
+    """Also finds a key inside an encoded redirect link ("%3Fsk%3D"), encoded up to three times."""
+    for _ in range(4):
+        if KEYED.search(s):
+            return True
+        s = urllib.parse.unquote(s)
+    return False
+
+
 def url(u):
     if not re.match(r"https?://", u):
         sys.exit(f"Not a web address: {u}")
-    if KEYED.search(u):
-        sys.exit(f"This link carries an access key, use one without it: {re.split('[?#]', u)[0]}")
+    if keyed(u):
+        sys.exit(f"This link carries an access key, use one without it. It goes to {re.split('[/?#]', u)[2]}")
     return E(u, quote=True)
 
 
-class Drawing(HTMLParser):
-    """An illustration goes into the page as it is, so stop on anything that could run or load something."""
-    TAGS = set("svg g path rect circle ellipse line polyline polygon text tspan title desc defs lineargradient radialgradient stop clippath div span p b i u s em strong mark br small ul ol li".split())
-
-    def handle_starttag(self, tag, attrs):
-        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "xlink:href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import", v or "", re.I))]
-        if tag not in self.TAGS or bad:
-            sys.exit(f"Not allowed in an illustration: <{tag}{' ' + bad[0] if bad else ''}>")
+DRAWING_TAGS = set("svg g path rect circle ellipse line polyline polygon text tspan title desc defs lineargradient radialgradient stop clippath div span p b i u s em strong mark br small ul ol li".split())
 
 
 def drawing(x):
-    d = Drawing()
-    d.feed(x)
-    d.close()
+    """An illustration goes into the page as it is, so stop on anything that could run or load something."""
+    # The XML reader skips comments and the like without a word, but a browser may not.
+    if "<!" in x or "<?" in x:
+        sys.exit("Not allowed in an illustration: a comment, a doctype or CDATA")
+    try:
+        root = ET.fromstring(f"<drawing>{x}</drawing>")
+    except ET.ParseError as e:
+        sys.exit(f"An illustration must be valid XML, with every tag closed and every value in quotes: {e}")
+    for el in list(root.iter())[1:]:
+        tag = el.tag.split("}")[-1].lower()
+        attrs = [(k.split("}")[-1].lower(), v) for k, v in el.attrib.items()]
+        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import", v, re.I))]
+        if tag not in DRAWING_TAGS or bad:
+            sys.exit(f"Not allowed in an illustration: <{tag}{' ' + bad[0] if bad else ''}>")
     return x
 
 
@@ -228,9 +242,9 @@ def week_view(c, w, top, hidden):
 def markdown(s):
     s = E(s)
     # A link that carries an access key must never be repeated on the page: keep its words only.
-    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: m[1] if KEYED.search(m[2]) else f'<a href="{m[2]}">{m[1]}</a>', s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: m[1] if keyed(m[2]) else f'<a href="{m[2]}">{m[1]}</a>', s)
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
-    s = re.sub(r'(?<!")https?://[^\s<>"]+', lambda m: "(link removed)" if KEYED.search(m[0]) else m[0], s)
+    s = re.sub(r'(?<!")https?://[^\s<>"]+', lambda m: "(link removed)" if keyed(m[0]) else m[0], s)
     return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s).replace("**", "")
 
 
@@ -298,7 +312,7 @@ def build(c, archive=None):
     body += "".join(old_view(c, p, top("")) for p in old)
     if log:
         body += log_views(log, top("changelog"), top("changelog-public"))
-    if KEYED.search(body):
+    if keyed(body):
         sys.exit("A text in the content file has a link with an access key. Remove it, then build again.")
     return f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{E(c["title"])}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style></head><body>{body}{JS}'''
 

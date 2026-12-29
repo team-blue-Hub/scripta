@@ -236,8 +236,8 @@ Only what was said in that week's dailies, plus what the runner supplies, the
 fixed number sources below, and, for the two extra lines and the sign-ups
 metric, the sources the handbook's `updates/README.md` names. The collected blocks are that week's dailies,
 already extracted and confirmed. Nothing from other weeks, other meetings or
-prior knowledge. One exception: lines held at last week's cut-off, see "The PM
-review".
+prior knowledge. One exception: lines held at an earlier cut-off, see "The PM
+review". It covers the two extra lines too.
 
 Anything dropped for being out of scope is listed at the end of the draft, so a
 PM can put it back rather than discover the gap later.
@@ -314,14 +314,15 @@ than one sentence each.
 Feature videos and Marketing and AI report work outside the dailies, so Rule 3
 does not limit them to the dailies. They come only from the sources the
 handbook's `updates/README.md` names for them, for Monday to Friday of the
-entry's week. When that page names no source for a line, leave the line out.
+entry's week, plus the held lines their PM just confirmed (see "The PM review").
+When that page names no source for a line, leave the line out.
 
-- **Feature videos.** One item per video made that week: what it shows, its
-  length when given, and a link to it. With none, write `Feature videos: none
-  this week`.
+- **Feature videos.** One item per video made that week, or held earlier and just
+  confirmed by its PM: what it shows, its length when given, and a link to it.
+  With neither, write `Feature videos: none this week`.
 - **Marketing and AI.** One item per piece of work that shipped or moved that
-  week, each with its link. Never last week's work, and never a plan written
-  as if it were done. End with `Working artifacts:` and the links posted that
+  week, each with its link. Never last week's work, unless its PM just
+  confirmed it as a held line, and never a plan written as if it were done. End with `Working artifacts:` and the links posted that
   week, then `Week plan:` and its link. A source with nothing that week is a
   point in the confirm block, not text in the entry. When every source is
   empty, write `Marketing and AI: none this week` and name the empty sources in
@@ -437,9 +438,13 @@ backups in order. They are set once, not every week.
 - Lines nobody confirmed by the cut-off leave this week's entry and wait for the
   next one. List them in the PR body under `Held for next week`, each with its PM,
   its evidence and the week it was finished. One absence never holds the update back.
-- **Pick up last week's held lines.** On every run, read the body of the previous
-  week's PR, merged or open (`gh pr list --state all --head weekly-update/<YYYY>-week-<NN>`).
-  Ask each PM again about the lines under `Held for next week`. A confirmed line goes
+- **Pick up the held lines.** On every run, take the most recent earlier week that has
+  an entry, on `origin/main` or in a PR that is still open. List the PRs with
+  `gh pr list --state all --search "head:weekly-update/" --limit 30 --json number,state,headRefName,files,body`,
+  and order the weeks by the date in the file name under `updates/`, never by branch name.
+  A file with only the collecting section is not an entry: go back one more week. Read
+  the body of every PR of the week you pick, merged or open. Ask each PM again about
+  the lines under `Held for next week`. A confirmed line goes
   in this week's entry and says which week it was finished. A line still unconfirmed
   at the cut-off goes under this PR's own `Held for next week`. Drop one only when its
   PM says so.
@@ -465,16 +470,16 @@ names the page's address and its content file. Without them, skip this section.
    the quarter and the year. Write "notification", never "card".
 4. **Visuals:** every shipped and marketing item gets a clip or a screenshot. With
    neither, draw a simple illustration and caption it "Illustration made for this
-   page, not a screenshot."
+   page, not a screenshot." Write it as valid XML: every tag closed, every value in quotes.
 5. **Clips:** keep them in `videos` week after week until a newer clip replaces them.
    Never delete the old clip: give the new one `replaces` with the old clip's `file`, so
    past weeks keep theirs. `since` is the entry date of the week the clip belongs to.
    Add `recorded` when it was filmed on a day outside that week. `where` is `live` only
    when customers have the feature today, so check the releases on every run. Fill in
    `changed` only for something switched on in staging: a merged pull request can sit
-   behind a flag that is off. When a staging clip goes live, set `where` to `live` and
-   `live_since` to that week's entry date, and give `changed` a `changed_since` the same
-   way, so past weeks stay as they were.
+   behind a flag that is off. Past weeks stay as they were, so date both: `changed`
+   always comes with `changed_since`, and when a staging clip goes live, set `where` to
+   `live` with `live_since`. Each is the entry date of the week it happened.
 6. **Changelogs:** the public one lists only what customers can use today. An unfixed
    security weakness goes in neither.
 7. **Build it:** `python3 scripts/page.py <content.json> <folder> --archive <handbook>/updates`.
@@ -513,13 +518,13 @@ on a public site.
 - [ ] No number appears on two of those lines
 - [ ] Window is `D` − 11 to `D` − 5, from the entry's own date, never from today
 - [ ] Every item names its subject and passes the "what changed" test
-- [ ] Every item traceable to this week's dailies, that week's `decisions/`, the runner, the sources `updates/README.md` names, or last week's `Held for next week`
+- [ ] Every item traceable to this week's dailies, that week's `decisions/`, the runner, the sources `updates/README.md` names, or the last entry's `Held for next week`
 - [ ] Every squad's dailies represented, not just three days' worth from one
 - [ ] Per-notification count read from the family flags in `features/production.json`, never from `allow-notifications.json` alone, `demosite` excluded
 - [ ] Privacy updated count read from `brand-privacy-status.md`, done means `cross-brand` notification clause and account activation ✅, ⚠️ does not count
 - [ ] All seven frozen metrics present, in order, verb is "viewed", sign-ups never added to purchases
 - [ ] Sign-ups (metric 7) taken from the source `updates/README.md` names, marked unavailable when no source is named or the source has not reached the window, never written as 0
-- [ ] Feature videos and Marketing and AI lines present when `updates/README.md` names their sources, each item linked, nothing from another week
+- [ ] Feature videos and Marketing and AI lines present when `updates/README.md` names their sources, each item linked, nothing from another week except confirmed held lines
 - [ ] Word count measured, at or under 350 and not over the previous entry
 - [ ] Around 12 items, none kept to pad
 - [ ] At least one platform item, or a positive check that there was none
@@ -533,6 +538,6 @@ on a public site.
 - [ ] Delivery filled from shipped lines first; any `Decided` line kept is named in the confirm block
 - [ ] No collected section in the file when the PR is marked ready
 - [ ] PR title is `weekly update: week <NN>`, with no "do not merge", and the body has no do-not-merge line, with the rest of the body kept
-- [ ] Last week's PR body read for held lines, each one confirmed, held again or dropped by its PM
+- [ ] The last entry's PR bodies read for held lines, each one confirmed, held again or dropped by its PM
 - [ ] Unconfirmed lines after the cut-off listed in the PR body under `Held for next week`, Performance complete
 - [ ] When the handbook names a page: every figure traceable, missing ones `null`, clips labelled live or staging from today's releases, page rebuilt from the confirmed entry before the same address is updated

@@ -55,7 +55,7 @@ class PageTest(unittest.TestCase):
         self.assertNotIn("Newer clip", before)
 
     def test_change_shows_only_after_the_clip_week(self):
-        self.c["videos"][1]["since"] = "2027-01-01"
+        self.c["videos"][1].update(since="2027-01-01", changed_since="2027-01-08")
         html = page.build(self.c)
         self.assertIn("Changed on staging since this clip", self.view(html, "week-2027-01"))
         self.assertNotIn("Changed on staging since this clip", self.view(html, "week-2027-53"))
@@ -103,7 +103,7 @@ class PageTest(unittest.TestCase):
         self.assertNotIn("00:01:02", html)
 
     def test_access_keys_never_reach_the_page(self):
-        for bad in ("https://example.com/a?sk=abc", "https://example.com/a?x=1&sk=abc"):
+        for bad in ("https://example.com/a?sk=abc", "https://example.com/a?x=1&sk=abc", "https://example.com/go?to=https%3A%2F%2Fexample.org%2Fa%3Fsk%3Dabc", "https://example.com/go/a%253Fsk%253Dabc"):
             self.assertNotIn("abc", page.markdown(f"See {bad} and [doc]({bad})"))
             for change in (lambda w: w.update(entry_url=bad), lambda w: w["shipped"][0].update(link=["x", bad]), lambda w: w.update(decisions=[["x", bad]]), lambda w: w.update(highlights=[f"See {bad}"])):
                 c = copy.deepcopy(self.c)
@@ -134,11 +134,13 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.plan_line(1234.56, 1300.1, "€"), "€65.54 below plan (€1,300.1)")
 
     def test_illustration_cannot_run_or_load_anything(self):
-        for bad in ("<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<img src="x">', '<svg><a href="javascript:x"></a></svg>', '<div style="background:url(https://example.com/x)"></div>', "<svg><foreignObject></foreignObject></svg>", "<style>*{}</style>"):
+        for bad in ("<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<img src="x">', '<svg><a href="javascript:x"></a></svg>', '<div style="background:url(https://example.com/x)"></div>', "<svg><foreignObject></foreignObject></svg>", "<style>*{}</style>", "<img src=x onerror=alert(1) ", "<!--><img src=x onerror=alert(1)>-->", '<img src=x onerror=alert(1) a=">', "<svg><title><img/></title></svg>", '<svg onLoad="x"></svg>', '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><g xlink:href="https://example.com/x"/></svg>', "<svg><![CDATA[<img src=x onerror=alert(1)>]]></svg>", "</drawing><drawing>", "<b>x"):
             with self.assertRaises(SystemExit):
                 page.drawing(bad)
         ok = '<div class="ill"><svg viewBox="0 0 1 1"><path d="M0 0" fill="url(#g)"/></svg><b>x</b></div>'
-        self.assertEqual(page.drawing(ok), ok)
+        gradient = '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"/></defs></svg><p>x</p>'
+        for good in (ok, gradient, ""):
+            self.assertEqual(page.drawing(good), good)
 
     def test_changelog_sections_have_buttons_with_counts(self):
         v = self.view(page.build(self.c), "changelog")
