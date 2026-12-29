@@ -13,6 +13,7 @@ import html
 import json
 import re
 import sys
+import urllib.parse
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -75,11 +76,20 @@ def long_date(d):
 KEYED = re.compile(r"(?:[?&#]|&amp;)sk=", re.I)
 
 
+def keyed(s):
+    """Also finds a key inside an encoded redirect link ("%3Fsk%3D"), encoded up to three times."""
+    for _ in range(4):
+        if KEYED.search(s):
+            return True
+        s = urllib.parse.unquote(s)
+    return False
+
+
 def url(u):
     if not re.match(r"https?://", u):
         sys.exit(f"Not a web address: {u}")
-    if KEYED.search(u):
-        sys.exit(f"This link carries an access key, use one without it: {re.split('[?#]', u)[0]}")
+    if keyed(u):
+        sys.exit(f"This link carries an access key, use one without it. It goes to {re.split('[/?#]', u)[2]}")
     return E(u, quote=True)
 
 
@@ -94,6 +104,8 @@ class Drawing(HTMLParser):
 
 
 def drawing(x):
+    if x.rfind("<") > x.rfind(">") or "<!" in x or "<?" in x:
+        sys.exit("Not allowed in an illustration: an unfinished tag or a comment")
     d = Drawing()
     d.feed(x)
     d.close()
@@ -228,9 +240,9 @@ def week_view(c, w, top, hidden):
 def markdown(s):
     s = E(s)
     # A link that carries an access key must never be repeated on the page: keep its words only.
-    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: m[1] if KEYED.search(m[2]) else f'<a href="{m[2]}">{m[1]}</a>', s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", lambda m: m[1] if keyed(m[2]) else f'<a href="{m[2]}">{m[1]}</a>', s)
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
-    s = re.sub(r'(?<!")https?://[^\s<>"]+', lambda m: "(link removed)" if KEYED.search(m[0]) else m[0], s)
+    s = re.sub(r'(?<!")https?://[^\s<>"]+', lambda m: "(link removed)" if keyed(m[0]) else m[0], s)
     return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s).replace("**", "")
 
 
@@ -298,7 +310,7 @@ def build(c, archive=None):
     body += "".join(old_view(c, p, top("")) for p in old)
     if log:
         body += log_views(log, top("changelog"), top("changelog-public"))
-    if KEYED.search(body):
+    if keyed(body):
         sys.exit("A text in the content file has a link with an access key. Remove it, then build again.")
     return f'''<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{E(c["title"])}</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>{CSS}</style></head><body>{body}{JS}'''
 
