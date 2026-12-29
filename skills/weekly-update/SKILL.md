@@ -325,8 +325,8 @@ When that page names no source for a line, leave the line out.
   confirmed it as a held line, and never a plan written as if it were done. End with `Working artifacts:` and the links posted that
   week, then `Week plan:` and its link. A source with nothing that week is a
   point in the confirm block, not text in the entry. When every source is
-  empty, write `Marketing and AI: none this week` and name the empty sources in
-  the confirm block.
+  empty and no held line was just confirmed, write `Marketing and AI: none this
+  week`. Name the empty sources in the confirm block.
 
 Both lines sit outside the word budget, the item count and the write gate's
 word delta. On a rerun, keep them as they are unless a source has new material.
@@ -470,7 +470,8 @@ names the page's address and its content file. Without them, skip this section.
    the quarter and the year. Write "notification", never "card".
 4. **Visuals:** every shipped and marketing item gets a clip or a screenshot. With
    neither, draw a simple illustration and caption it "Illustration made for this
-   page, not a screenshot." Write it as valid XML: every tag closed, every value in quotes.
+   page, not a screenshot." Write it as valid XML: every tag closed, every value in quotes,
+   `&` written as `&amp;`, and no HTML names such as `&nbsp;`.
 5. **Clips:** keep them in `videos` week after week until a newer clip replaces them.
    Never delete the old clip: give the new one `replaces` with the old clip's `file`, so
    past weeks keep theirs. `since` is the entry date of the week the clip belongs to.
