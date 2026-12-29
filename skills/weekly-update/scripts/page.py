@@ -14,7 +14,7 @@ import json
 import re
 import sys
 import urllib.parse
-from html.parser import HTMLParser
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 CSS = """:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}:root{color-scheme:light dark;--canvas:light-dark(#f8f9fc,#0E1D43);--card:light-dark(#fff,#152A5A);--ink:light-dark(#101329,#EEF3FF);--ink2:light-dark(#5B6A88,#B3C4E8);--line:light-dark(#e3e6ef,#2B385A);--soft:light-dark(#f2f4fc,#24365E);--brand:light-dark(#555ac2,#7BA3ED);--ok:light-dark(#06994E,#65D68A);--muted:light-dark(#B9C2D6,#707F9D);--warn:light-dark(#885703,#FFBE6B)}
@@ -93,22 +93,24 @@ def url(u):
     return E(u, quote=True)
 
 
-class Drawing(HTMLParser):
-    """An illustration goes into the page as it is, so stop on anything that could run or load something."""
-    TAGS = set("svg g path rect circle ellipse line polyline polygon text tspan title desc defs lineargradient radialgradient stop clippath div span p b i u s em strong mark br small ul ol li".split())
-
-    def handle_starttag(self, tag, attrs):
-        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "xlink:href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import", v or "", re.I))]
-        if tag not in self.TAGS or bad:
-            sys.exit(f"Not allowed in an illustration: <{tag}{' ' + bad[0] if bad else ''}>")
+DRAWING_TAGS = set("svg g path rect circle ellipse line polyline polygon text tspan title desc defs lineargradient radialgradient stop clippath div span p b i u s em strong mark br small ul ol li".split())
 
 
 def drawing(x):
-    if x.rfind("<") > x.rfind(">") or "<!" in x or "<?" in x:
-        sys.exit("Not allowed in an illustration: an unfinished tag or a comment")
-    d = Drawing()
-    d.feed(x)
-    d.close()
+    """An illustration goes into the page as it is, so stop on anything that could run or load something."""
+    # The XML reader skips comments and the like without a word, but a browser may not.
+    if "<!" in x or "<?" in x:
+        sys.exit("Not allowed in an illustration: a comment, a doctype or CDATA")
+    try:
+        root = ET.fromstring(f"<drawing>{x}</drawing>")
+    except ET.ParseError as e:
+        sys.exit(f"An illustration must be valid XML, with every tag closed and every value in quotes: {e}")
+    for el in list(root.iter())[1:]:
+        tag = el.tag.split("}")[-1].lower()
+        attrs = [(k.split("}")[-1].lower(), v) for k, v in el.attrib.items()]
+        bad = [k for k, v in attrs if k.startswith("on") or k in ("href", "src", "srcdoc", "action") or (k != "class" and re.search(r"url\s*\(\s*['\"]?(?!#)|javascript:|@import", v, re.I))]
+        if tag not in DRAWING_TAGS or bad:
+            sys.exit(f"Not allowed in an illustration: <{tag}{' ' + bad[0] if bad else ''}>")
     return x
 
 

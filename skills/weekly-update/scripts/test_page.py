@@ -134,11 +134,13 @@ class PageTest(unittest.TestCase):
         self.assertEqual(page.plan_line(1234.56, 1300.1, "€"), "€65.54 below plan (€1,300.1)")
 
     def test_illustration_cannot_run_or_load_anything(self):
-        for bad in ("<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<img src="x">', '<svg><a href="javascript:x"></a></svg>', '<div style="background:url(https://example.com/x)"></div>', "<svg><foreignObject></foreignObject></svg>", "<style>*{}</style>", "<img src=x onerror=alert(1) ", "<!--><img src=x onerror=alert(1)>-->"):
+        for bad in ("<svg><script>x</script></svg>", '<svg onload="x"></svg>', '<img src="x">', '<svg><a href="javascript:x"></a></svg>', '<div style="background:url(https://example.com/x)"></div>', "<svg><foreignObject></foreignObject></svg>", "<style>*{}</style>", "<img src=x onerror=alert(1) ", "<!--><img src=x onerror=alert(1)>-->", '<img src=x onerror=alert(1) a=">', "<svg><title><img/></title></svg>", '<svg onLoad="x"></svg>', '<svg xmlns:xlink="http://www.w3.org/1999/xlink"><g xlink:href="https://example.com/x"/></svg>', "<svg><![CDATA[<img src=x onerror=alert(1)>]]></svg>", "</drawing><drawing>", "<b>x"):
             with self.assertRaises(SystemExit):
                 page.drawing(bad)
         ok = '<div class="ill"><svg viewBox="0 0 1 1"><path d="M0 0" fill="url(#g)"/></svg><b>x</b></div>'
-        self.assertEqual(page.drawing(ok), ok)
+        gradient = '<svg xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g"/></defs></svg><p>x</p>'
+        for good in (ok, gradient, ""):
+            self.assertEqual(page.drawing(good), good)
 
     def test_changelog_sections_have_buttons_with_counts(self):
         v = self.view(page.build(self.c), "changelog")

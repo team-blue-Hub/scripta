@@ -314,11 +314,12 @@ than one sentence each.
 Feature videos and Marketing and AI report work outside the dailies, so Rule 3
 does not limit them to the dailies. They come only from the sources the
 handbook's `updates/README.md` names for them, for Monday to Friday of the
-entry's week. When that page names no source for a line, leave the line out.
+entry's week, plus the held lines their PM just confirmed (see "The PM review").
+When that page names no source for a line, leave the line out.
 
-- **Feature videos.** One item per video made that week: what it shows, its
-  length when given, and a link to it. With none, write `Feature videos: none
-  this week`.
+- **Feature videos.** One item per video made that week, or held earlier and just
+  confirmed by its PM: what it shows, its length when given, and a link to it.
+  With neither, write `Feature videos: none this week`.
 - **Marketing and AI.** One item per piece of work that shipped or moved that
   week, each with its link. Never last week's work, unless its PM just
   confirmed it as a held line, and never a plan written as if it were done. End with `Working artifacts:` and the links posted that
@@ -438,9 +439,12 @@ backups in order. They are set once, not every week.
   next one. List them in the PR body under `Held for next week`, each with its PM,
   its evidence and the week it was finished. One absence never holds the update back.
 - **Pick up the held lines.** On every run, take the most recent earlier week that has
-  an entry in `updates/`, which after a skipped week is not last week. Read the body of
-  its PR, merged or open (`gh pr list --state all --head weekly-update/<YYYY>-week-<NN>`).
-  When that week has more than one PR, read them all. Ask each PM again about the lines under `Held for next week`. A confirmed line goes
+  an entry, on `origin/main` or in a PR that is still open. List the PRs with
+  `gh pr list --state all --search "head:weekly-update/" --limit 30 --json number,state,headRefName,files,body`,
+  and order the weeks by the date in the file name under `updates/`, never by branch name.
+  A file with only the collecting section is not an entry: go back one more week. Read
+  the body of every PR of the week you pick, merged or open. Ask each PM again about
+  the lines under `Held for next week`. A confirmed line goes
   in this week's entry and says which week it was finished. A line still unconfirmed
   at the cut-off goes under this PR's own `Held for next week`. Drop one only when its
   PM says so.
@@ -466,7 +470,7 @@ names the page's address and its content file. Without them, skip this section.
    the quarter and the year. Write "notification", never "card".
 4. **Visuals:** every shipped and marketing item gets a clip or a screenshot. With
    neither, draw a simple illustration and caption it "Illustration made for this
-   page, not a screenshot."
+   page, not a screenshot." Write it as valid XML: every tag closed, every value in quotes.
 5. **Clips:** keep them in `videos` week after week until a newer clip replaces them.
    Never delete the old clip: give the new one `replaces` with the old clip's `file`, so
    past weeks keep theirs. `since` is the entry date of the week the clip belongs to.
