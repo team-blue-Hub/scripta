@@ -57,6 +57,9 @@ jobs:
       - name: Missed summaries tests
         working-directory: skills/daily-digest/scripts
         run: python3 -m unittest -v test_missed_summaries
+      - name: weekly-update page tests
+        working-directory: skills/weekly-update/scripts
+        run: python3 -m unittest -v test_page
       # The hooks, and the link check they start, run under it too.
       - name: Hook and reference check tests on 3.9
         run: |
